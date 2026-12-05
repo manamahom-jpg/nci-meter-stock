@@ -1,0 +1,1503 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>NCI METER STOCK — ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟอ.นครชัยศรี</title>
+
+  <!-- Chart.js, Html5Qrcode (QR + 1D Barcode), jsQR (Photo QR Fallback) -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+
+  <!-- =========================================================
+       เชื่อมต่อ Google Apps Script API อัตโนมัติเมื่อรันบน GitHub Pages
+       ========================================================= -->
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwxesTTrQ7-tSv8cJwV-RkHrTEF1hmRF6A3LnpI8ywjUPth7NQvKD4solzJa0Cx928c/exec';
+
+    (function () {
+      if (window.google && window.google.script && window.google.script.run) return;
+      function makeRunner(onOk, onErr) {
+        return new Proxy({}, {
+          get(_, prop) {
+            if (prop === 'withSuccessHandler') return (fn) => makeRunner(fn, onErr);
+            if (prop === 'withFailureHandler') return (fn) => makeRunner(onOk, fn);
+            return function (...args) {
+              if (!GAS_API_URL || GAS_API_URL.includes('วาง_URL_WEB_APP')) {
+                const err = new Error('กรุณานำ URL เว็บแอปจาก Apps Script มาใส่ในตัวแปร GAS_API_URL ในไฟล์ index.html ก่อนใช้งาน');
+                if (typeof onErr === 'function') onErr(err);
+                else alert(err.message);
+                return;
+              }
+              fetch(GAS_API_URL, {
+                method: 'POST',
+                headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+                body: JSON.stringify({ fn: String(prop), args: args })
+              })
+                .then(r => r.json())
+                .then(res => {
+                  if (res && res.ok) {
+                    if (typeof onOk === 'function') onOk(res.data);
+                  } else {
+                    const err = new Error((res && res.error) || 'เกิดข้อผิดพลาดจากเซิร์ฟเวอร์');
+                    if (typeof onErr === 'function') onErr(err);
+                  }
+                })
+                .catch(err => {
+                  if (typeof onErr === 'function') onErr(err);
+                });
+            };
+          }
+        });
+      }
+      window.google = window.google || {};
+      window.google.script = { run: makeRunner(null, null) };
+    })();
+  </script>
+
+  <style>
+    :root {
+      --pea-purple: #6b21a8;
+      --pea-purple-dark: #4c1d95;
+      --pea-purple-light: #f3e8ff;
+      --pea-gold: #d97706;
+      --bg: #f4f5f7;
+      --card: #ffffff;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --border: #e5e7eb;
+      --ok: #059669;
+      --warn: #d97706;
+      --err: #dc2626;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Sarabun", "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-size: 14px; }
+
+    /* Header */
+    .topbar {
+      background: linear-gradient(135deg, var(--pea-purple-dark), var(--pea-purple));
+      color: #fff; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between;
+      flex-wrap: wrap; gap: 10px; position: sticky; top: 0; z-index: 100;
+      box-shadow: 0 2px 10px rgba(0,0,0,.15);
+    }
+    .brand { font-size: 18px; font-weight: 800; letter-spacing: .5px; display: flex; align-items: center; gap: 8px; }
+    .user-area { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+    .role-badge { background: rgba(255,255,255,.18); padding: 4px 10px; border-radius: 999px; font-size: 12px; font-weight: 600; }
+    .btn {
+      border: none; border-radius: 9px; padding: 8px 14px; font-weight: 600; cursor: pointer;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px;
+      transition: opacity .15s, transform .05s;
+    }
+    .btn:active { transform: scale(.98); }
+    .btn:disabled { opacity: .55; cursor: not-allowed; }
+    .btn-primary { background: var(--pea-purple); color: #fff; }
+    .btn-primary:hover { background: var(--pea-purple-dark); }
+    .btn-ok { background: var(--ok); color: #fff; }
+    .btn-warn { background: var(--warn); color: #fff; }
+    .btn-err { background: var(--err); color: #fff; }
+    .btn-light { background: #e5e7eb; color: #1f2937; }
+    .btn-outline { background: #fff; color: var(--pea-purple); border: 1.5px solid var(--pea-purple); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+
+    /* Container */
+    .container { max-width: 1240px; margin: 16px auto; padding: 0 14px 40px; }
+
+    /* Login Card */
+    .login-wrap { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 16px; background: linear-gradient(135deg, #3b0764, #6b21a8); }
+    .login-card { background: #fff; width: 100%; max-width: 390px; border-radius: 18px; padding: 28px 24px; box-shadow: 0 20px 50px rgba(0,0,0,.3); }
+    .login-title { text-align: center; font-size: 22px; font-weight: 800; color: var(--pea-purple-dark); margin: 0 0 4px; }
+    .login-sub { text-align: center; color: var(--muted); font-size: 13px; margin: 0 0 20px; }
+
+    /* KPI Grid */
+    .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
+    .kpi-card { background: var(--card); border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
+    .kpi-val { font-size: 24px; font-weight: 800; color: var(--text); }
+    .kpi-val.c-ok { color: var(--ok); }
+    .kpi-val.c-warn { color: var(--warn); }
+    .kpi-val.c-err { color: var(--err); }
+    .kpi-val.c-purple { color: var(--pea-purple); }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+    .tab-btn {
+      background: #e5e7eb; color: #374151; border: none; padding: 9px 14px; border-radius: 10px;
+      font-weight: 700; font-size: 13px; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--pea-purple); color: #fff; box-shadow: 0 2px 8px rgba(107,33,168,.3); }
+
+    /* Cards & Forms */
+    .card { background: var(--card); border-radius: 14px; padding: 18px; border: 1px solid var(--border); margin-bottom: 14px; box-shadow: 0 1px 4px rgba(0,0,0,.04); }
+    .card-title { font-size: 16px; font-weight: 800; color: var(--pea-purple-dark); margin: 0 0 12px; display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 5px; }
+    .field label { font-size: 12.5px; font-weight: 700; color: #374151; }
+    .field input, .field select, .field textarea {
+      width: 100%; padding: 9px 11px; border: 1.5px solid #d1d5db; border-radius: 9px;
+      font-size: 14px; background: #fff; color: var(--text);
+    }
+    .field input:focus, .field select:focus, .field textarea:focus { outline: none; border-color: var(--pea-purple); box-shadow: 0 0 0 3px rgba(107,33,168,.12); }
+    .input-with-scan { display: flex; gap: 6px; align-items: stretch; }
+    .input-with-scan input { flex: 1; min-width: 0; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; border: 1px solid var(--border); border-radius: 10px; }
+    table { width: 100%; border-collapse: collapse; font-size: 13px; background: #fff; }
+    th, td { padding: 9px 10px; border-bottom: 1px solid #f0f1f3; text-align: left; white-space: nowrap; }
+    th { background: #f9fafb; font-weight: 700; color: #374151; position: sticky; top: 0; }
+    tr:hover td { background: #faf5ff; }
+    .badge { padding: 3px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 700; display: inline-block; }
+    .b-ok { background: #d1fae5; color: #065f46; }
+    .b-warn { background: #fef3c7; color: #92400e; }
+    .b-err { background: #fee2e2; color: #991b1b; }
+    .b-purple { background: #f3e8ff; color: #6b21a8; }
+    .b-gray { background: #e5e7eb; color: #374151; }
+
+    /* Charts */
+    .charts-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); gap: 14px; margin-bottom: 14px; }
+    .chart-box { background: #fff; border: 1px solid var(--border); border-radius: 14px; padding: 14px; height: 290px; display: flex; flex-direction: column; }
+    .chart-box h4 { margin: 0 0 8px; font-size: 14px; color: var(--pea-purple-dark); }
+    .chart-canvas-wrap { flex: 1; position: relative; min-height: 0; }
+
+    /* Subtabs */
+    .subtabs { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+    .subtab-btn { padding: 7px 14px; border-radius: 8px; border: 1.5px solid var(--pea-purple); background: #fff; color: var(--pea-purple); font-weight: 700; cursor: pointer; font-size: 13px; }
+    .subtab-btn.active { background: var(--pea-purple); color: #fff; }
+
+    /* Scanner Modal */
+    .modal-backdrop {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,.68); z-index: 9999;
+      align-items: center; justify-content: center; padding: 14px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box {
+      background: #fff; border-radius: 16px; width: 100%; max-width: 450px; padding: 16px;
+      box-shadow: 0 24px 48px rgba(0,0,0,.35); max-height: 92vh; overflow-y: auto;
+    }
+    #scannerReader { width: 100%; min-height: 230px; background: #111827; border-radius: 12px; overflow: hidden; }
+    .scan-hint { font-size: 12px; color: var(--muted); text-align: center; margin-top: 8px; line-height: 1.45; }
+
+    /* Toast / Loader */
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #111827; color: #fff; padding: 10px 18px; border-radius: 10px;
+      font-weight: 600; font-size: 13px; z-index: 10000; display: none; box-shadow: 0 8px 24px rgba(0,0,0,.25);
+    }
+    .meter-preview {
+      background: var(--pea-purple-light); border: 1px solid #d8b4fe; border-radius: 10px;
+      padding: 10px 12px; margin-top: 8px; font-size: 13px; display: none;
+    }
+    .hidden { display: none !important; }
+    .flex-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    .mt-2 { margin-top: 10px; }
+    .mb-2 { margin-bottom: 10px; }
+  </style>
+</head>
+<body>
+
+  <!-- ================= LOGIN SCREEN ================= -->
+  <div id="loginScreen" class="login-wrap">
+    <div class="login-card">
+      <div class="login-title">NCI METER STOCK</div>
+      <div class="login-sub">ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟอ.นครชัยศรี (PEA)</div>
+      <form id="loginForm" onsubmit="handleLogin(event)">
+        <div class="field mb-2">
+          <label>รหัสพนักงาน</label>
+          <input id="loginUser" type="text" placeholder="เช่น TEST01 หรือ TEST02" required autocomplete="username" />
+        </div>
+        <div class="field mb-2">
+          <label>รหัสผ่าน</label>
+          <input id="loginPass" type="password" placeholder="กรอกรหัสผ่าน" required autocomplete="current-password" />
+        </div>
+        <button id="btnLogin" type="submit" class="btn btn-primary" style="width:100%;padding:11px;margin-top:6px;">เข้าสู่ระบบ</button>
+      </form>
+      <div id="loginErr" style="color:var(--err);font-size:13px;text-align:center;margin-top:10px;"></div>
+    </div>
+  </div>
+
+  <!-- ================= MAIN APP ================= -->
+  <div id="appScreen" class="hidden">
+    <header class="topbar">
+      <div class="brand">⚡ NCI METER STOCK</div>
+      <div class="user-area">
+        <span id="userDisplayName" style="font-weight:700;"></span>
+        <span id="userRoleBadge" class="role-badge"></span>
+        <button class="btn btn-light btn-sm" onclick="refreshAllData()">รีเฟรช</button>
+        <button class="btn btn-err btn-sm" onclick="logout()">ออก</button>
+      </div>
+    </header>
+
+    <div class="container">
+      <!-- KPI BAR (เฉพาะเจ้าหน้าที่คลัง) -->
+      <div id="kpiSection" class="kpi-grid hidden">
+        <div class="kpi-card"><div class="kpi-label">ทั้งหมด</div><div id="kpiTotal" class="kpi-val">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">พร้อมจ่าย (01,02)</div><div id="kpiAvail" class="kpi-val c-ok">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">รอจ่าย</div><div id="kpiPending" class="kpi-val c-warn">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">จ่ายแล้ว</div><div id="kpiIssued" class="kpi-val c-purple">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">ชำรุด</div><div id="kpiDamaged" class="kpi-val c-err">0</div></div>
+        <div class="kpi-card"><div class="kpi-label">รอจำหน่าย (07)</div><div id="kpiDisposal" class="kpi-val">0</div></div>
+      </div>
+
+      <!-- NAVIGATION TABS -->
+      <div class="tabs">
+        <button id="tabBtn-dashboard" class="tab-btn staff-only" onclick="switchTab('dashboard')">แดชบอร์ด</button>
+        <button id="tabBtn-search" class="tab-btn" onclick="switchTab('search')">ค้นหาสต็อก</button>
+        <button id="tabBtn-tx" class="tab-btn" onclick="switchTab('tx')">ขอเบิก / บันทึกคลัง</button>
+        <button id="tabBtn-queue" class="tab-btn staff-only" onclick="switchTab('queue')">รายการรอจ่าย (<span id="badgeQueue">0</span>)</button>
+        <button id="tabBtn-stocktake" class="tab-btn staff-only" onclick="switchTab('stocktake')">ตรวจนับ / กระทบยอด SAP</button>
+        <button id="tabBtn-disposal" class="tab-btn staff-only" onclick="switchTab('disposal')">รอจำหน่าย / จำหน่าย (<span id="badgeDisposal">0</span>)</button>
+        <button id="tabBtn-history" class="tab-btn" onclick="switchTab('history')">ประวัติทั้งหมด</button>
+      </div>
+
+      <!-- ========== TAB 1: DASHBOARD (STAFF ONLY) ========== -->
+      <section id="tab-dashboard" class="tab-pane hidden">
+        <div class="charts-grid">
+          <div class="chart-box">
+            <h4>สัดส่วนสถานะคลังย่อย</h4>
+            <div class="chart-canvas-wrap"><canvas id="chartStatus"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <h4>Top 8 รหัสพัสดุคงเหลือพร้อมจ่าย (01, 02)</h4>
+            <div class="chart-canvas-wrap"><canvas id="chartTopMat"></canvas></div>
+          </div>
+          <div class="chart-box">
+            <h4>แยกตามประเภทสต็อค SAP (01 / 02 / 07)</h4>
+            <div class="chart-canvas-wrap"><canvas id="chartStockType"></canvas></div>
+          </div>
+        </div>
+        <div class="card">
+          <div class="card-title">สรุปยอดคงเหลือแยกตามรหัสพัสดุ (1-06-)</div>
+          <div class="table-wrap" style="max-height:420px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ทั้งหมด</th><th>พร้อมจ่าย (01,02)</th>
+                  <th>รอจ่าย</th><th>จ่ายแล้ว</th><th>ชำรุด</th><th>รอจำหน่าย (07)</th>
+                </tr>
+              </thead>
+              <tbody id="dashMatBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== TAB 2: SEARCH STOCK ========== -->
+      <section id="tab-search" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>ค้นหาสต็อกมิเตอร์ / CT / VT</span>
+            <span style="font-size:12px;color:var(--muted);font-weight:500;">รองรับพิมพ์ค้นหา, กล้องสด, รูปภาพ และเครื่องสแกน USB / Wireless</span>
+          </div>
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>ค้นหาด้วยเลขที่ผลิตภัณฑ์ / รหัสพัสดุ / คำอธิบาย</label>
+              <div class="input-with-scan">
+                <input id="searchQuery" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์ค้นหา..." oninput="renderSearchTable()" />
+                <button type="button" class="btn btn-primary" onclick="openScanner('searchQuery', 'สแกนค้นหาสต็อก')">สแกน QR</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>กรองตามสถานะ</label>
+              <select id="searchStatusFilter" onchange="renderSearchTable()">
+                <option value="">-- ทุกสถานะ --</option>
+                <option value="พร้อมจ่าย">พร้อมจ่าย (01, 02)</option>
+                <option value="รอจ่าย">รอจ่าย</option>
+                <option value="จ่ายแล้ว">จ่ายแล้ว</option>
+                <option value="ชำรุด">ชำรุด</option>
+                <option value="รอจำหน่าย">รอจำหน่าย (07)</option>
+                <option value="จำหน่ายแล้ว">จำหน่ายแล้ว</option>
+              </select>
+            </div>
+          </div>
+          <div id="searchCount" style="font-size:12.5px;color:var(--muted);margin-bottom:8px;"></div>
+          <div class="table-wrap" style="max-height:520px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ประเภทสต็อค</th>
+                  <th>แบทช์</th><th>สถานะคลังย่อย</th><th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="searchBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== TAB 3: TRANSACTION FORM ========== -->
+      <section id="tab-tx" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>บันทึกขอเบิก / คืนคลัง / รับเข้าคลังย่อย (ชำรุด)</span>
+            <span style="font-size:12px;color:var(--ok);font-weight:600;">USB / Wireless Scanner พร้อมใช้งาน</span>
+          </div>
+          <form id="txForm" onsubmit="submitTx(event)">
+            <div class="form-grid">
+              <div class="field">
+                <label>ประเภทรายการ *</label>
+                <select id="txType" onchange="updateJobTypeOptions()" required>
+                  <option value="ขอเบิก">ขอเบิกมิเตอร์</option>
+                  <option value="คืนคลัง">คืนคลัง (พร้อมจ่าย)</option>
+                  <option value="รับเข้าชำรุด">รับเข้าคลังย่อย (ชำรุด)</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>เลขที่ผลิตภัณฑ์ (Serial No.) *</label>
+                <div class="input-with-scan">
+                  <input id="txSerial" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์เลขที่ผลิตภัณฑ์" required oninput="lookupTxMeter()" />
+                  <button type="button" class="btn btn-primary" onclick="openScanner('txSerial', 'สแกนเลขที่ผลิตภัณฑ์ (Serial No.)')">สแกน QR</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>เลขที่ใบงาน / อ้างอิง SAP *</label>
+                <div class="input-with-scan">
+                  <input id="txSapRef" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์เลขที่ใบงาน" required />
+                  <button type="button" class="btn btn-primary" onclick="openScanner('txSapRef', 'สแกนเลขที่ใบงาน / อ้างอิง SAP')">สแกน QR</button>
+                </div>
+              </div>
+              <div class="field">
+                <label>ประเภทงาน *</label>
+                <select id="txJobType" required></select>
+              </div>
+            </div>
+
+            <div id="txMeterPreview" class="meter-preview"></div>
+
+            <div class="field mt-2">
+              <label>หมายเหตุ (ถ้ามี)</label>
+              <input id="txNote" type="text" placeholder="ระบุรายละเอียดเพิ่มเติม เช่น ชื่อผู้ใช้ไฟ / พื้นที่" />
+            </div>
+
+            <div class="mt-2">
+              <button id="btnTxSubmit" type="submit" class="btn btn-primary" style="padding:10px 22px;">ส่งรายการ</button>
+              <button type="button" class="btn btn-light" onclick="resetTxForm()">ล้างฟอร์ม</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- ========== TAB 4: ISSUE QUEUE (STAFF ONLY) ========== -->
+      <section id="tab-queue" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">รายการรอจ่ายมิเตอร์</div>
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>วันเวลา</th><th>รหัสรายการ</th><th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ / คำอธิบาย</th>
+                  <th>เลขที่ใบงาน SAP</th><th>ประเภทงาน</th><th>ผู้ขอเบิก</th><th>ดำเนินการ</th>
+                </tr>
+              </thead>
+              <tbody id="queueBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== TAB 5: STOCKTAKE & SAP RECONCILE (STAFF ONLY) ========== -->
+      <section id="tab-stocktake" class="tab-pane hidden">
+        <div class="subtabs">
+          <button id="stSubBtn-serial" class="subtab-btn active" onclick="switchStocktakeSub('serial')">1. ยิงบาร์โค้ดตรวจนับรายเครื่อง</button>
+          <button id="stSubBtn-mb52" class="subtab-btn" onclick="switchStocktakeSub('mb52')">2. กระทบยอดรวม IQ09 vs MB52 & ซิงค์ SAP</button>
+        </div>
+
+        <!-- SUB 1: SERIAL STOCKTAKE -->
+        <div id="stSub-serial" class="card">
+          <div class="card-title">
+            <span>ตรวจนับสต็อกรายเครื่อง (เรียงตามลำดับในแต่ละรหัสพัสดุ)</span>
+            <div class="flex-row">
+              <button class="btn btn-ok btn-sm" onclick="saveSerialStocktakeToSheet()">บันทึกผลตรวจนับลงชีท</button>
+              <button class="btn btn-err btn-sm" onclick="clearSerialStocktake()">ล้างรายการนับรอบนี้</button>
+            </div>
+          </div>
+
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>ยิงบาร์โค้ด / กรอกเลขที่ผลิตภัณฑ์ (กด Enter เพื่อเพิ่มทันที)</label>
+              <div class="input-with-scan">
+                <input id="stSerialInput" type="text" placeholder="ยิง USB/Wireless หรือพิมพ์แล้วกด Enter" />
+                <button type="button" class="btn btn-primary" onclick="openScanner('stSerialInput', 'สแกนตรวจนับรายเครื่อง')">สแกน QR</button>
+                <button type="button" class="btn btn-ok" onclick="addSerialScan()">เพิ่ม</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>หมายเหตุสำหรับเครื่องที่กำลังสแกน (กรณีเลขไม่ต่อ/รู้ว่าไปไหน)</label>
+              <input id="stSerialNote" type="text" placeholder="เช่น รอติดตั้งใบงาน xxx (ถ้ามี)" />
+            </div>
+          </div>
+
+          <div id="stSerialStats" class="flex-row mb-2" style="font-size:13px;"></div>
+
+          <div class="table-wrap" style="max-height:460px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>ลำดับ</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>เลขที่ผลิตภัณฑ์</th>
+                  <th>สถานะใน SAP</th><th>ผลการตรวจนับ</th><th>หมายเหตุ (แก้ไขได้)</th><th>ลบ</th>
+                </tr>
+              </thead>
+              <tbody id="stSerialBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- SUB 2: MB52 RECONCILE & SAP SYNC -->
+        <div id="stSub-mb52" class="card hidden">
+          <div class="card-title">
+            <span>กระทบยอดรวม IQ09 vs MB52 & ซิงค์ไฟล์ SAP (01_Inbox)</span>
+            <div class="flex-row">
+              <button id="btnSapSync" class="btn btn-warn" onclick="runSapSync()">ซิงค์ไฟล์ SAP จาก 01_Inbox</button>
+              <button class="btn btn-ok" onclick="saveMb52Reconcile()">บันทึกผลกระทบยอดลงชีท</button>
+            </div>
+          </div>
+          <div id="sapSyncResult" style="font-size:13px;margin-bottom:10px;"></div>
+          <div class="table-wrap" style="max-height:500px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ยอด IQ09 (เครื่อง)</th><th>ยอด MB52 (SAP)</th>
+                  <th>ส่วนต่าง</th><th>ยอดนับจริง</th><th>หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody id="mb52Body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- ========== TAB 6: DISPOSAL (07) (STAFF ONLY) ========== -->
+      <section id="tab-disposal" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>รายการมิเตอร์รอจำหน่าย (ประเภทสต็อค 07)</span>
+            <button class="btn btn-light btn-sm" onclick="toggleSelectAllDisposal()">เลือกทั้งหมด / ยกเลิก</button>
+          </div>
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>ชื่อรอบจำหน่าย (ใช้ตั้งชื่อชีท) *</label>
+              <input id="dispRoundName" type="text" placeholder="เช่น ครั้งที่ 1 / 2569" />
+            </div>
+            <div class="field">
+              <label>วันที่ให้จำหน่าย (ตามอนุมัติ) *</label>
+              <input id="dispAuthDate" type="date" />
+            </div>
+            <div class="field">
+              <label>กรองตามรหัสพัสดุ</label>
+              <input id="dispFilter" type="text" placeholder="พิมพ์รหัสพัสดุหรือ Serial เพื่อกรอง..." oninput="renderDisposalTable()" />
+            </div>
+            <div class="field">
+              <label>หมายเหตุรอบจำหน่าย</label>
+              <input id="dispNote" type="text" placeholder="เช่น อนุมัติจำหน่ายตามบันทึก..." />
+            </div>
+          </div>
+          <div class="flex-row mb-2">
+            <button id="btnConfirmDisposal" class="btn btn-err" onclick="confirmDisposalAction()">ยืนยันการจำหน่ายรายการที่เลือก (<span id="dispSelectedCount">0</span>)</button>
+          </div>
+          <div class="table-wrap" style="max-height:420px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลือก</th><th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ประเภทสต็อค</th><th>แบทช์</th>
+                </tr>
+              </thead>
+              <tbody id="disposalBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-title">
+            <span>ประวัติรอบที่จำหน่ายแล้ว & พิมพ์ใบสรุปการจำหน่าย (PDF / Print)</span>
+            <button class="btn btn-light btn-sm" onclick="loadDisposalRounds()">โหลดรอบจำหน่าย</button>
+          </div>
+          <div id="disposalRoundsList" class="flex-row"></div>
+        </div>
+      </section>
+
+      <!-- ========== TAB 7: HISTORY ========== -->
+      <section id="tab-history" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">ประวัติรายการเคลื่อนไหวคลัง</div>
+          <div class="table-wrap" style="max-height:540px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>วันเวลา</th><th>รหัสรายการ</th><th>ประเภท</th><th>เลขที่ผลิตภัณฑ์</th>
+                  <th>รหัสพัสดุ</th><th>ใบงาน SAP</th><th>ประเภทงาน</th><th>ผู้ทำรายการ</th>
+                  <th>สถานะ</th><th>หมายเหตุ</th>
+                </tr>
+              </thead>
+              <tbody id="historyBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <!-- ================= UNIVERSAL SCANNER MODAL ================= -->
+  <div id="scannerModal" class="modal-backdrop">
+    <div class="modal-box">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <strong id="scannerTitle" style="font-size:15.5px;color:var(--pea-purple-dark);">สแกน QR / บาร์โค้ด</strong>
+        <div class="flex-row">
+          <button type="button" class="btn btn-light btn-sm" onclick="switchCameraFacing()">สลับกล้อง</button>
+          <button type="button" class="btn btn-err btn-sm" onclick="closeScanner()">ปิด</button>
+        </div>
+      </div>
+
+      <div id="scannerReader"></div>
+      <div id="scannerStatus" style="font-size:13px;color:var(--muted);margin:10px 0;text-align:center;font-weight:600;">กำลังเปิดกล้องสด...</div>
+
+      <!-- ไม่ล็อก capture เพื่อให้เลือกได้ทั้ง "ภาพที่บันทึกไว้ในคลังรูป" และ "ถ่ายรูป" ทั้ง iOS และ Android -->
+      <label class="btn btn-primary" style="width:100%;padding:11px;cursor:pointer;">
+        📷 เลือกรูปที่บันทึกไว้ / ถ่ายรูป QR หรือบาร์โค้ด
+        <input id="scannerFileInput" type="file" accept="image/*" style="display:none;" onchange="handleScannerFile(event)" />
+      </label>
+
+      <div class="scan-hint">
+        รองรับ: กล้องสด (iOS / Android), ภาพที่บันทึกไว้ในเครื่อง และเครื่องสแกน USB / Wireless บนคอมพิวเตอร์ (ยิงได้ทันที)
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    /* ============================================================
+       STATE & CONSTANTS
+       ============================================================ */
+    let CURRENT_USER = null;
+    let APP_DATA = { meters: [], mb52: [], transactions: [], disposalRounds: [] };
+    let SERIAL_SCANS = []; // เก็บใน localStorage
+    let SELECTED_DISPOSAL = new Set();
+    let CHARTS = {};
+
+    const JOB_TYPES = {
+      'ขอเบิก': ['ติดตั้ง', 'ติดตั้ง EV', 'Soler', 'เปลี่ยนประเภท', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.ชำรุด', 'สป.E'],
+      'คืนคลัง': ['เปลี่ยนประเภท', 'Soler', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.E', 'ค้างชำระ'],
+      'รับเข้าชำรุด': ['จอไม่แสดงค่า', 'ไม่หมุน', 'หมุนติดขัด', 'ตราข้างขาด', 'ไหม้ทั้งเครื่อง', 'ขดลวดกระแสชำรุด', 'ชุดแรงดัน,กระแสขาด', 'ซอฟแวร์ชำรุด', 'เวลา-วันที่ไม่ตรง']
+    };
+
+    const TH_TO_EN = {
+      'ๅ':'1','/':'2','-':'3','ภ':'4','ถ':'5','ุ':'6','ึ':'7','ค':'8','ต':'9','จ':'0','ข':'-','ช':'=',
+      'ๆ':'q','ไ':'w','ำ':'e','พ':'r','ะ':'t','ั':'y','ี':'u','ร':'i','น':'o','ย':'p','บ':'[','ล':']','ฃ':'\\',
+      'ฟ':'a','ห':'s','ก':'d','ด':'f','เ':'g','้':'h','่':'j','า':'k','ส':'l','ว':';','ง':"'",
+      'ผ':'z','ป':'x','แ':'c','อ':'v','ิ':'b','ื':'n','ท':'m','ม':',','ใ':'.','ฝ':'/',
+      '+':'!','๑':'@','๒':'#','๓':'$','๔':'%','ู':'^','฿':'&','๕':'*','๖':'(','๗':')','๘':'_','๙':'+',
+      '๐':'Q','"':'W','ฎ':'E','ฑ':'R','ธ':'T','ํ':'Y','๊':'U','ณ':'I','ฯ':'O','ญ':'P','ฐ':'{',',':'}','ฅ':'|',
+      'ฤ':'A','ฆ':'S','ฏ':'D','โ':'F','ฌ':'G','็':'H','๋':'J','ษ':'K','ศ':'L','ซ':':','.':'"',
+      '(':'Z',')':'X','ฉ':'C','ฮ':'V','ฺ':'B','์':'N','?':'M','ฒ':'<','ฬ':'>','ฦ':'?'
+    };
+
+    function normalizeBarcode(raw) {
+      let s = String(raw || '').trim();
+      if (/[\u0E00-\u0E7F]/.test(s)) {
+        s = s.split('').map(ch => TH_TO_EN[ch] || ch).join('');
+      }
+      return s.replace(/[\r\n\t]+/g, '').trim();
+    }
+
+    function playBeep(type) {
+      try {
+        const Ctx = window.AudioContext || window.webkitAudioContext;
+        if (!Ctx) return;
+        const ctx = new Ctx();
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.connect(gain); gain.connect(ctx.destination);
+        osc.type = type === 'error' ? 'sawtooth' : 'sine';
+        osc.frequency.value = type === 'error' ? 260 : (type === 'warn' ? 650 : 1200);
+        gain.gain.setValueAtTime(0.14, ctx.currentTime);
+        osc.start();
+        osc.stop(ctx.currentTime + (type === 'error' ? 0.22 : 0.09));
+      } catch (e) {}
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      clearTimeout(el._t);
+      el._t = setTimeout(() => { el.style.display = 'none'; }, 3200);
+    }
+
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    }
+
+    function statusBadge(st) {
+      const map = {
+        'พร้อมจ่าย': 'b-ok', 'รอจ่าย': 'b-warn', 'จ่ายแล้ว': 'b-purple',
+        'ชำรุด': 'b-err', 'รอจำหน่าย': 'b-gray', 'จำหน่ายแล้ว': 'b-gray',
+        'อนุมัติแล้ว': 'b-ok', 'ไม่อนุมัติ': 'b-err', 'รออนุมัติ': 'b-warn'
+      };
+      return `<span class="badge ${map[st] || 'b-gray'}">${esc(st || '-')}</span>`;
+    }
+
+    /* ============================================================
+       AUTH & INITIALIZATION
+       ============================================================ */
+    function handleLogin(e) {
+      e.preventDefault();
+      const userId = document.getElementById('loginUser').value.trim();
+      const pass = document.getElementById('loginPass').value.trim();
+      const btn = document.getElementById('btnLogin');
+      const errEl = document.getElementById('loginErr');
+      errEl.textContent = '';
+      btn.disabled = true; btn.textContent = 'กำลังตรวจสอบ...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ';
+          if (!res || !res.ok) {
+            errEl.textContent = (res && res.message) || 'รหัสพนักงานหรือรหัสผ่านไม่ถูกต้อง';
+            return;
+          }
+          CURRENT_USER = res.user;
+          localStorage.setItem('nci_user', JSON.stringify(CURRENT_USER));
+          enterApp();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'เข้าสู่ระบบ';
+          errEl.textContent = err.message || 'เชื่อมต่อเซิร์ฟเวอร์ไม่สำเร็จ';
+        })
+        .loginUser(userId, pass);
+    }
+
+    function logout() {
+      CURRENT_USER = null;
+      localStorage.removeItem('nci_user');
+      document.getElementById('appScreen').classList.add('hidden');
+      document.getElementById('loginScreen').classList.remove('hidden');
+    }
+
+    function enterApp() {
+      document.getElementById('loginScreen').classList.add('hidden');
+      document.getElementById('appScreen').classList.remove('hidden');
+      document.getElementById('userDisplayName').textContent = CURRENT_USER.name;
+      document.getElementById('userRoleBadge').textContent = CURRENT_USER.role;
+
+      const isStaff = CURRENT_USER.role === 'เจ้าหน้าที่คลัง';
+      document.getElementById('kpiSection').classList.toggle('hidden', !isStaff);
+      document.querySelectorAll('.staff-only').forEach(el => el.classList.toggle('hidden', !isStaff));
+
+      const today = new Date().toISOString().slice(0, 10);
+      document.getElementById('dispAuthDate').value = today;
+      try { SERIAL_SCANS = JSON.parse(localStorage.getItem('nci_serial_scans') || '[]'); } catch (e) { SERIAL_SCANS = []; }
+      updateJobTypeOptions();
+
+      switchTab(isStaff ? 'dashboard' : 'search');
+      refreshAllData();
+    }
+
+    function refreshAllData() {
+      showToast('กำลังโหลดข้อมูลคลังมิเตอร์...');
+      google.script.run
+        .withSuccessHandler(data => {
+          APP_DATA = data || { meters: [], mb52: [], transactions: [], disposalRounds: [] };
+          renderAll();
+          showToast('อัปเดตข้อมูลล่าสุดเรียบร้อย');
+        })
+        .withFailureHandler(err => showToast('โหลดข้อมูลไม่สำเร็จ: ' + err.message))
+        .getAppData(CURRENT_USER.role);
+    }
+
+    function switchTab(name) {
+      document.querySelectorAll('.tab-pane').forEach(p => p.classList.add('hidden'));
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+      const pane = document.getElementById('tab-' + name);
+      const btn = document.getElementById('tabBtn-' + name);
+      if (pane) pane.classList.remove('hidden');
+      if (btn) btn.classList.add('active');
+      if (name === 'stocktake') {
+        setTimeout(() => { const inp = document.getElementById('stSerialInput'); if (inp) inp.focus(); }, 100);
+      }
+    }
+
+    function switchStocktakeSub(sub) {
+      document.getElementById('stSub-serial').classList.toggle('hidden', sub !== 'serial');
+      document.getElementById('stSub-mb52').classList.toggle('hidden', sub !== 'mb52');
+      document.getElementById('stSubBtn-serial').classList.toggle('active', sub === 'serial');
+      document.getElementById('stSubBtn-mb52').classList.toggle('active', sub === 'mb52');
+      if (sub === 'serial') document.getElementById('stSerialInput').focus();
+    }
+
+    function renderAll() {
+      renderKpiAndDashboard();
+      renderSearchTable();
+      renderQueueTable();
+      renderSerialStocktakeTable();
+      renderMb52Table();
+      renderDisposalTable();
+      renderDisposalRounds();
+      renderHistoryTable();
+    }
+
+    /* ============================================================
+       KPI & DASHBOARD
+       ============================================================ */
+    function renderKpiAndDashboard() {
+      const meters = APP_DATA.meters || [];
+      let total = meters.length, avail = 0, pending = 0, issued = 0, damaged = 0, disposal = 0;
+      const matMap = {};
+      const stTypeMap = { '01': 0, '02': 0, '07': 0, 'อื่นๆ': 0 };
+
+      meters.forEach(m => {
+        const st = m.status;
+        if (st === 'พร้อมจ่าย') avail++;
+        else if (st === 'รอจ่าย') pending++;
+        else if (st === 'จ่ายแล้ว') issued++;
+        else if (st === 'ชำรุด') damaged++;
+        else if (st === 'รอจำหน่าย') disposal++;
+
+        const sType = m.stockType;
+        if (stTypeMap[sType] !== undefined) stTypeMap[sType]++;
+        else stTypeMap['อื่นๆ']++;
+
+        if (!matMap[m.material]) {
+          matMap[m.material] = { material: m.material, desc: m.desc, total: 0, avail: 0, pending: 0, issued: 0, damaged: 0, disposal: 0 };
+        }
+        const g = matMap[m.material];
+        g.total++;
+        if (st === 'พร้อมจ่าย') g.avail++;
+        else if (st === 'รอจ่าย') g.pending++;
+        else if (st === 'จ่ายแล้ว') g.issued++;
+        else if (st === 'ชำรุด') g.damaged++;
+        else if (st === 'รอจำหน่าย') g.disposal++;
+      });
+
+      document.getElementById('kpiTotal').textContent = total.toLocaleString();
+      document.getElementById('kpiAvail').textContent = avail.toLocaleString();
+      document.getElementById('kpiPending').textContent = pending.toLocaleString();
+      document.getElementById('kpiIssued').textContent = issued.toLocaleString();
+      document.getElementById('kpiDamaged').textContent = damaged.toLocaleString();
+      document.getElementById('kpiDisposal').textContent = disposal.toLocaleString();
+      document.getElementById('badgeDisposal').textContent = disposal.toLocaleString();
+
+      const pendingTxCount = (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ').length;
+      document.getElementById('badgeQueue').textContent = pendingTxCount;
+
+      if (CURRENT_USER.role !== 'เจ้าหน้าที่คลัง') return;
+
+      const matArr = Object.values(matMap).sort((a, b) => a.material.localeCompare(b.material));
+      document.getElementById('dashMatBody').innerHTML = matArr.map(g => `
+        <tr>
+          <td><strong>${esc(g.material)}</strong></td>
+          <td>${esc(g.desc)}</td>
+          <td>${g.total}</td>
+          <td style="color:var(--ok);font-weight:700;">${g.avail}</td>
+          <td>${g.pending}</td>
+          <td>${g.issued}</td>
+          <td style="color:var(--err);">${g.damaged}</td>
+          <td>${g.disposal}</td>
+        </tr>`).join('');
+
+      drawChart('chartStatus', 'doughnut',
+        ['พร้อมจ่าย', 'รอจ่าย', 'จ่ายแล้ว', 'ชำรุด', 'รอจำหน่าย'],
+        [avail, pending, issued, damaged, disposal],
+        ['#059669', '#d97706', '#6b21a8', '#dc2626', '#6b7280']
+      );
+
+      const top8 = [...matArr].sort((a, b) => b.avail - a.avail).slice(0, 8);
+      drawChart('chartTopMat', 'bar',
+        top8.map(x => x.material),
+        top8.map(x => x.avail),
+        '#6b21a8'
+      );
+
+      drawChart('chartStockType', 'pie',
+        ['สต็อค 01', 'สต็อค 02', 'สต็อค 07', 'อื่นๆ'],
+        [stTypeMap['01'], stTypeMap['02'], stTypeMap['07'], stTypeMap['อื่นๆ']],
+        ['#10b981', '#3b82f6', '#f59e0b', '#9ca3af']
+      );
+    }
+
+    function drawChart(canvasId, type, labels, data, colors) {
+      if (CHARTS[canvasId]) CHARTS[canvasId].destroy();
+      const ctx = document.getElementById(canvasId);
+      if (!ctx) return;
+      CHARTS[canvasId] = new Chart(ctx, {
+        type,
+        data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 1 }] },
+        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { display: type !== 'bar', position: 'bottom' } } }
+      });
+    }
+
+    /* ============================================================
+       SEARCH STOCK
+       ============================================================ */
+    function renderSearchTable() {
+      const q = normalizeBarcode(document.getElementById('searchQuery').value).toLowerCase();
+      const stFilter = document.getElementById('searchStatusFilter').value;
+      const list = (APP_DATA.meters || []).filter(m => {
+        if (stFilter && m.status !== stFilter) return false;
+        if (!q) return true;
+        return (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q);
+      });
+
+      document.getElementById('searchCount').textContent = `พบ ${list.length.toLocaleString()} รายการ (แสดงสูงสุด 200 รายการแรก)`;
+      document.getElementById('searchBody').innerHTML = list.slice(0, 200).map(m => `
+        <tr>
+          <td><strong>${esc(m.serial)}</strong></td>
+          <td>${esc(m.material)}</td>
+          <td>${esc(m.desc)}</td>
+          <td>${esc(m.stockType)}</td>
+          <td>${esc(m.batch)}</td>
+          <td>${statusBadge(m.status)}</td>
+          <td>
+            ${m.status === 'พร้อมจ่าย'
+              ? `<button class="btn btn-primary btn-sm" onclick="quickPickForTx('${esc(m.serial)}')">ขอเบิก</button>`
+              : '-'}
+          </td>
+        </tr>`).join('');
+    }
+
+    function quickPickForTx(serial) {
+      switchTab('tx');
+      document.getElementById('txType').value = 'ขอเบิก';
+      updateJobTypeOptions();
+      document.getElementById('txSerial').value = serial;
+      lookupTxMeter();
+      document.getElementById('txSapRef').focus();
+    }
+
+    /* ============================================================
+       TRANSACTION FORM
+       ============================================================ */
+    function updateJobTypeOptions() {
+      const type = document.getElementById('txType').value;
+      const opts = JOB_TYPES[type] || [];
+      document.getElementById('txJobType').innerHTML =
+        '<option value="">-- เลือกประเภทงาน --</option>' +
+        opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+    }
+
+    function lookupTxMeter() {
+      const serial = normalizeBarcode(document.getElementById('txSerial').value);
+      const box = document.getElementById('txMeterPreview');
+      if (!serial) { box.style.display = 'none'; return; }
+      const m = (APP_DATA.meters || []).find(x => x.serial === serial);
+      box.style.display = 'block';
+      if (m) {
+        box.innerHTML = `<strong>พบข้อมูลในคลัง:</strong> ${esc(m.material)} — ${esc(m.desc)} | ประเภทสต็อค: <strong>${esc(m.stockType)}</strong> | สถานะปัจจุบัน: ${statusBadge(m.status)}`;
+      } else {
+        box.innerHTML = `<span style="color:var(--err);">ไม่พบเลขที่ผลิตภัณฑ์ "${esc(serial)}" ในฐานข้อมูล Master_Meters</span>`;
+      }
+    }
+
+    function resetTxForm() {
+      document.getElementById('txForm').reset();
+      updateJobTypeOptions();
+      document.getElementById('txMeterPreview').style.display = 'none';
+    }
+
+    function submitTx(e) {
+      e.preventDefault();
+      const payload = {
+        txType: document.getElementById('txType').value,
+        serial: normalizeBarcode(document.getElementById('txSerial').value),
+        sapRef: normalizeBarcode(document.getElementById('txSapRef').value),
+        jobType: document.getElementById('txJobType').value,
+        note: document.getElementById('txNote').value.trim(),
+        userName: CURRENT_USER.name,
+        userRole: CURRENT_USER.role
+      };
+      const btn = document.getElementById('btnTxSubmit');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึก...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'ส่งรายการ';
+          if (!res || !res.ok) { playBeep('error'); showToast((res && res.message) || 'บันทึกไม่สำเร็จ'); return; }
+          playBeep('ok');
+          showToast(res.message || 'บันทึกรายการสำเร็จ');
+          resetTxForm();
+          refreshAllData();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'ส่งรายการ';
+          playBeep('error'); showToast(err.message);
+        })
+        .submitTransaction(payload);
+    }
+
+    /* ============================================================
+       ISSUE QUEUE (STAFF ONLY)
+       ============================================================ */
+    function renderQueueTable() {
+      const pending = (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ');
+      if (!pending.length) {
+        document.getElementById('queueBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่มีรายการรอจ่าย</td></tr>';
+        return;
+      }
+      document.getElementById('queueBody').innerHTML = pending.map(t => `
+        <tr>
+          <td>${esc(t.timestamp)}</td>
+          <td>${esc(t.txId)}</td>
+          <td><strong>${esc(t.serial)}</strong></td>
+          <td>${esc(t.material)} ${esc(t.desc)}</td>
+          <td>${esc(t.sapRef)}</td>
+          <td>${esc(t.jobType)}</td>
+          <td>${esc(t.requester)}</td>
+          <td>
+            <button class="btn btn-ok btn-sm" onclick="processQueue('${esc(t.txId)}', 'approve')">จ่ายมิเตอร์</button>
+            <button class="btn btn-err btn-sm" onclick="processQueue('${esc(t.txId)}', 'reject')">ไม่อนุมัติ</button>
+          </td>
+        </tr>`).join('');
+    }
+
+    function processQueue(txId, action) {
+      const note = action === 'reject' ? (prompt('ระบุเหตุผลที่ไม่อนุมัติ:') || '') : '';
+      google.script.run
+        .withSuccessHandler(res => {
+          showToast((res && res.message) || 'อัปเดตสำเร็จ');
+          refreshAllData();
+        })
+        .withFailureHandler(err => showToast(err.message))
+        .approveOrRejectTx(txId, action, CURRENT_USER.name, note);
+    }
+
+    /* ============================================================
+       SERIAL STOCKTAKE (SORTED BY MATERIAL -> SERIAL)
+       ============================================================ */
+    function addSerialScan(overrideCode) {
+      const inp = document.getElementById('stSerialInput');
+      const noteInp = document.getElementById('stSerialNote');
+      const code = normalizeBarcode(overrideCode !== undefined ? overrideCode : inp.value);
+      if (!code) return;
+
+      const existing = SERIAL_SCANS.find(x => x.serial === code);
+      if (existing) {
+        playBeep('warn');
+        showToast('สแกนซ้ำ: ' + code);
+        inp.value = '';
+        inp.focus();
+        return;
+      }
+
+      const m = (APP_DATA.meters || []).find(x => x.serial === code);
+      SERIAL_SCANS.push({
+        material: m ? m.material : 'ZZZ-ไม่พบใน SAP',
+        desc: m ? m.desc : 'ไม่พบใน Master_Meters',
+        serial: code,
+        batch: m ? (m.batch || '') : '',
+        sysStatus: m ? m.status : 'ไม่พบใน SAP',
+        result: m ? 'พบในคลังตรงตาม SAP' : 'ไม่พบใน SAP',
+        note: noteInp.value.trim()
+      });
+
+      SERIAL_SCANS.sort((a, b) => {
+        const mc = a.material.localeCompare(b.material, 'th', { numeric: true });
+        if (mc !== 0) return mc;
+        return a.serial.localeCompare(b.serial, 'th', { numeric: true });
+      });
+
+      localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
+      playBeep(m ? 'ok' : 'error');
+      inp.value = '';
+      noteInp.value = '';
+      renderSerialStocktakeTable();
+      inp.focus();
+    }
+
+    function updateSerialNote(serial, val) {
+      const item = SERIAL_SCANS.find(x => x.serial === serial);
+      if (item) {
+        item.note = val;
+        localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
+      }
+    }
+
+    function removeSerialScan(serial) {
+      SERIAL_SCANS = SERIAL_SCANS.filter(x => x.serial !== serial);
+      localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
+      renderSerialStocktakeTable();
+    }
+
+    function clearSerialStocktake() {
+      if (!confirm('ต้องการล้างรายการตรวจนับที่สแกนไว้รอบนี้ทั้งหมดหรือไม่?')) return;
+      SERIAL_SCANS = [];
+      localStorage.removeItem('nci_serial_scans');
+      renderSerialStocktakeTable();
+    }
+
+    function renderSerialStocktakeTable() {
+      const found = SERIAL_SCANS.filter(x => x.result === 'พบในคลังตรงตาม SAP').length;
+      const missing = SERIAL_SCANS.length - found;
+      document.getElementById('stSerialStats').innerHTML = `
+        <span class="badge b-purple">สแกนแล้วทั้งหมด: ${SERIAL_SCANS.length} เครื่อง</span>
+        <span class="badge b-ok">พบตรงใน SAP: ${found}</span>
+        <span class="badge b-err">ไม่พบใน SAP: ${missing}</span>
+      `;
+      if (!SERIAL_SCANS.length) {
+        document.getElementById('stSerialBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ยังไม่มีรายการสแกน — ใช้เครื่องสแกน USB/Wireless หรือกดปุ่มสแกน QR ได้เลย</td></tr>';
+        return;
+      }
+      document.getElementById('stSerialBody').innerHTML = SERIAL_SCANS.map((x, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong>${esc(x.material)}</strong></td>
+          <td>${esc(x.desc)}</td>
+          <td><strong>${esc(x.serial)}</strong></td>
+          <td>${statusBadge(x.sysStatus)}</td>
+          <td>${x.result === 'พบในคลังตรงตาม SAP' ? '<span class="badge b-ok">ตรงตาม SAP</span>' : '<span class="badge b-err">ไม่พบใน SAP</span>'}</td>
+          <td><input type="text" value="${esc(x.note)}" style="padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;width:190px;" onchange="updateSerialNote('${esc(x.serial)}', this.value)" placeholder="ระบุหมายเหตุ..." /></td>
+          <td><button class="btn btn-err btn-sm" onclick="removeSerialScan('${esc(x.serial)}')">ลบ</button></td>
+        </tr>`).join('');
+    }
+
+    function saveSerialStocktakeToSheet() {
+      if (!SERIAL_SCANS.length) { showToast('ยังไม่มีรายการสแกน'); return; }
+      const roundName = prompt('ตั้งชื่อรอบตรวจนับ:', 'ตรวจนับ ' + new Date().toLocaleDateString('th-TH')) || '';
+      if (!roundName) return;
+
+      google.script.run
+        .withSuccessHandler(res => {
+          showToast((res && res.message) || 'บันทึกผลตรวจนับสำเร็จ');
+          SERIAL_SCANS = [];
+          localStorage.removeItem('nci_serial_scans');
+          renderSerialStocktakeTable();
+        })
+        .withFailureHandler(err => showToast(err.message))
+        .saveSerialStockCheck(roundName, CURRENT_USER.name, SERIAL_SCANS);
+    }
+
+    /* ============================================================
+       MB52 RECONCILE & SAP SYNC (01_Inbox -> 02_Processed / 03_Error)
+       ============================================================ */
+    function renderMb52Table() {
+      const iqCount = {};
+      (APP_DATA.meters || []).forEach(m => {
+        if (m.status !== 'จำหน่ายแล้ว' && m.status !== 'จ่ายแล้ว') {
+          iqCount[m.material] = (iqCount[m.material] || 0) + 1;
+        }
+      });
+      const mb52Map = {};
+      (APP_DATA.mb52 || []).forEach(r => {
+        if (!mb52Map[r.material]) mb52Map[r.material] = { material: r.material, desc: r.desc, qty: 0 };
+        mb52Map[r.material].qty += Number(r.qty || 0);
+      });
+      const allMats = Array.from(new Set([...Object.keys(iqCount), ...Object.keys(mb52Map)])).sort();
+
+      document.getElementById('mb52Body').innerHTML = allMats.map(mat => {
+        const iq = iqCount[mat] || 0;
+        const mb = mb52Map[mat] ? Number(mb52Map[mat].qty.toFixed(2)) : 0;
+        const diff = Number((iq - mb).toFixed(2));
+        const desc = (mb52Map[mat] && mb52Map[mat].desc) || ((APP_DATA.meters.find(m => m.material === mat) || {}).desc || '');
+        return `
+          <tr data-mat="${esc(mat)}" data-desc="${esc(desc)}" data-iq="${iq}" data-mb="${mb}">
+            <td><strong>${esc(mat)}</strong></td>
+            <td>${esc(desc)}</td>
+            <td>${iq}</td>
+            <td>${mb}</td>
+            <td style="font-weight:700;color:${diff === 0 ? 'var(--ok)' : 'var(--err)'};">${diff}</td>
+            <td><input type="number" step="any" class="mb52-actual" value="${iq}" style="width:90px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
+            <td><input type="text" class="mb52-note" placeholder="หมายเหตุ" style="width:160px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
+          </tr>`;
+      }).join('');
+    }
+
+    function saveMb52Reconcile() {
+      const rows = Array.from(document.querySelectorAll('#mb52Body tr')).map(tr => ({
+        material: tr.dataset.mat,
+        desc: tr.dataset.desc,
+        iq09: Number(tr.dataset.iq),
+        mb52: Number(tr.dataset.mb),
+        actual: Number(tr.querySelector('.mb52-actual').value || 0),
+        note: tr.querySelector('.mb52-note').value.trim()
+      }));
+      google.script.run
+        .withSuccessHandler(res => showToast((res && res.message) || 'บันทึกผลกระทบยอดเรียบร้อย'))
+        .withFailureHandler(err => showToast(err.message))
+        .saveStockCheck(CURRENT_USER.name, rows);
+    }
+
+    function runSapSync() {
+      const btn = document.getElementById('btnSapSync');
+      const out = document.getElementById('sapSyncResult');
+      btn.disabled = true; btn.textContent = 'กำลังซิงค์ไฟล์จาก 01_Inbox...';
+      out.textContent = '';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'ซิงค์ไฟล์ SAP จาก 01_Inbox';
+          out.innerHTML = `<span style="color:${res && res.ok ? 'var(--ok)' : 'var(--err)'};font-weight:700;">${esc((res && res.message) || 'เสร็จสิ้น')}</span>`;
+          refreshAllData();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'ซิงค์ไฟล์ SAP จาก 01_Inbox';
+          out.innerHTML = `<span style="color:var(--err);font-weight:700;">ผิดพลาด: ${esc(err.message)}</span>`;
+        })
+        .runSapSyncFromWeb(CURRENT_USER.name);
+    }
+
+    /* ============================================================
+       DISPOSAL (07) & A4 PDF PRINT REPORT
+       ============================================================ */
+    function renderDisposalTable() {
+      const q = (document.getElementById('dispFilter').value || '').trim().toLowerCase();
+      const list = (APP_DATA.meters || []).filter(m => {
+        if (m.status !== 'รอจำหน่าย') return false;
+        if (!q) return true;
+        return (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q);
+      });
+
+      document.getElementById('disposalBody').innerHTML = list.map(m => `
+        <tr>
+          <td><input type="checkbox" ${SELECTED_DISPOSAL.has(m.serial) ? 'checked' : ''} onchange="toggleDisposalItem('${esc(m.serial)}', this.checked)" /></td>
+          <td><strong>${esc(m.serial)}</strong></td>
+          <td>${esc(m.material)}</td>
+          <td>${esc(m.desc)}</td>
+          <td>${esc(m.stockType)}</td>
+          <td>${esc(m.batch)}</td>
+        </tr>`).join('');
+      document.getElementById('dispSelectedCount').textContent = SELECTED_DISPOSAL.size;
+    }
+
+    function toggleDisposalItem(serial, checked) {
+      if (checked) SELECTED_DISPOSAL.add(serial);
+      else SELECTED_DISPOSAL.delete(serial);
+      document.getElementById('dispSelectedCount').textContent = SELECTED_DISPOSAL.size;
+    }
+
+    function toggleSelectAllDisposal() {
+      const q = (document.getElementById('dispFilter').value || '').trim().toLowerCase();
+      const list = (APP_DATA.meters || []).filter(m => m.status === 'รอจำหน่าย' && (!q || (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q)));
+      const allSelected = list.length > 0 && list.every(m => SELECTED_DISPOSAL.has(m.serial));
+      list.forEach(m => allSelected ? SELECTED_DISPOSAL.delete(m.serial) : SELECTED_DISPOSAL.add(m.serial));
+      renderDisposalTable();
+    }
+
+    function confirmDisposalAction() {
+      const roundName = document.getElementById('dispRoundName').value.trim();
+      const authDate = document.getElementById('dispAuthDate').value;
+      const note = document.getElementById('dispNote').value.trim();
+      if (!roundName || !authDate) { showToast('กรุณากรอกชื่อรอบจำหน่ายและวันที่ให้จำหน่าย'); return; }
+      if (!SELECTED_DISPOSAL.size) { showToast('กรุณาเลือกรายการมิเตอร์อย่างน้อย 1 เครื่อง'); return; }
+      if (!confirm(`ยืนยันการจำหน่ายมิเตอร์จำนวน ${SELECTED_DISPOSAL.size} เครื่อง ในรอบ "${roundName}" ?`)) return;
+
+      const btn = document.getElementById('btnConfirmDisposal');
+      btn.disabled = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          if (!res || !res.ok) { showToast((res && res.message) || 'บันทึกไม่สำเร็จ'); return; }
+          SELECTED_DISPOSAL.clear();
+          showToast(res.message);
+          refreshAllData();
+        })
+        .withFailureHandler(err => { btn.disabled = false; showToast(err.message); })
+        .confirmDisposal({
+          roundName, authDate, note,
+          userName: CURRENT_USER.name,
+          serials: Array.from(SELECTED_DISPOSAL)
+        });
+    }
+
+    function renderDisposalRounds() {
+      const rounds = APP_DATA.disposalRounds || [];
+      const el = document.getElementById('disposalRoundsList');
+      if (!rounds.length) { el.innerHTML = '<span style="color:var(--muted);font-size:13px;">ยังไม่มีประวัติรอบที่จำหน่าย</span>'; return; }
+      el.innerHTML = rounds.map(r => `
+        <button class="btn btn-outline btn-sm" onclick="printDisposalReport('${esc(r)}')">🖨️ พิมพ์ใบสรุป: ${esc(r)}</button>
+      `).join('');
+    }
+
+    function loadDisposalRounds() { refreshAllData(); }
+
+    function printDisposalReport(roundName) {
+      showToast('กำลังเตรียมใบสรุปการจำหน่าย...');
+      google.script.run
+        .withSuccessHandler(rep => {
+          if (!rep || !rep.ok) { showToast((rep && rep.message) || 'ไม่พบข้อมูลรอบจำหน่าย'); return; }
+          const win = window.open('', '_blank');
+          const sumRows = (rep.summary || []).map((s, i) => `
+            <tr><td style="text-align:center;">${i + 1}</td><td>${esc(s.material)}</td><td>${esc(s.desc)}</td><td style="text-align:right;font-weight:700;">${s.count}</td></tr>
+          `).join('');
+          const detailRows = (rep.rows || []).map((r, i) => `
+            <tr>
+              <td style="text-align:center;">${i + 1}</td>
+              <td>${esc(r.material)}</td>
+              <td>${esc(r.desc)}</td>
+              <td>${esc(r.serial)}</td>
+              <td>${esc(r.authDate)}</td>
+              <td>${esc(r.actualDate)}</td>
+            </tr>`).join('');
+
+          win.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ใบสรุปการจำหน่ายมิเตอร์ ${esc(roundName)}</title>
+            <style>
+              @page { size: A4; margin: 14mm; }
+              body { font-family: "Sarabun", sans-serif; color: #111; font-size: 13px; }
+              h2, h3 { margin: 4px 0; text-align: center; }
+              table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+              th, td { border: 1px solid #444; padding: 5px 7px; font-size: 12px; }
+              th { background: #f3f4f6; }
+              .sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 36px; text-align: center; }
+              @media print { .no-print { display: none; } }
+            </style></head><body>
+            <div class="no-print" style="text-align:right;margin-bottom:10px;">
+              <button onclick="window.print()" style="padding:8px 16px;background:#6b21a8;color:#fff;border:none;border-radius:6px;cursor:pointer;font-weight:700;">พิมพ์ / บันทึกเป็น PDF</button>
+            </div>
+            <h2>ใบสรุปการจำหน่ายมิเตอร์ไฟฟ้า (ประเภทสต็อค 07)</h2>
+            <h3>แผนกมิเตอร์และหม้อแปลง การไฟฟ้าส่วนภูมิภาคอำเภอนครชัยศรี (กฟอ.นครชัยศรี)</h3>
+            <p><strong>รอบการจำหน่าย:</strong> ${esc(rep.roundName)} &nbsp;|&nbsp; <strong>วันที่ให้จำหน่าย:</strong> ${esc(rep.authDate || '-')} &nbsp;|&nbsp; <strong>จำนวนทั้งหมด:</strong> ${(rep.rows || []).length} เครื่อง</p>
+            <h4>1. สรุปยอดแยกตามรหัสพัสดุ</h4>
+            <table><thead><tr><th>ลำดับ</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>จำนวน (เครื่อง)</th></tr></thead><tbody>${sumRows}</tbody></table>
+            <h4 style="margin-top:16px;">2. รายละเอียดเลขที่ผลิตภัณฑ์ที่จำหน่าย</h4>
+            <table><thead><tr><th>ลำดับ</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>เลขที่ผลิตภัณฑ์</th><th>วันที่ให้จำหน่าย</th><th>วันที่จำหน่ายจริง</th></tr></thead><tbody>${detailRows}</tbody></table>
+            <div class="sign-grid">
+              <div><br><br>ลงชื่อ......................................................<br>(......................................................)<br>ผู้จัดทำ / เจ้าหน้าที่คลัง</div>
+              <div><br><br>ลงชื่อ......................................................<br>(......................................................)<br>ผู้ตรวจสอบ / ผู้อนุมัติ</div>
+            </div>
+            </body></html>`);
+          win.document.close();
+        })
+        .withFailureHandler(err => showToast(err.message))
+        .getDisposalReport(roundName);
+    }
+
+    /* ============================================================
+       HISTORY TABLE
+       ============================================================ */
+    function renderHistoryTable() {
+      const list = APP_DATA.transactions || [];
+      document.getElementById('historyBody').innerHTML = list.slice(0, 250).map(t => `
+        <tr>
+          <td>${esc(t.timestamp)}</td>
+          <td>${esc(t.txId)}</td>
+          <td>${esc(t.txType)}</td>
+          <td><strong>${esc(t.serial)}</strong></td>
+          <td>${esc(t.material)}</td>
+          <td>${esc(t.sapRef)}</td>
+          <td>${esc(t.jobType)}</td>
+          <td>${esc(t.requester)}</td>
+          <td>${statusBadge(t.status)}</td>
+          <td>${esc(t.note)}</td>
+        </tr>`).join('');
+    }
+
+    /* ============================================================
+       UNIVERSAL SCANNER:
+       1) กล้องสด iOS Safari & Android Chrome
+       2) ภาพที่บันทึกไว้ / ถ่ายรูป (iOS & Android)
+       3) เครื่องสแกน USB & Wireless บนคอมพิวเตอร์
+       ============================================================ */
+    let LIVE_QR = null;
+    let SCAN_TARGET_ID = null;
+    let CAMERA_FACING = 'environment';
+
+    async function openScanner(targetId, title) {
+      SCAN_TARGET_ID = targetId;
+      document.getElementById('scannerTitle').textContent = title || 'สแกน QR / บาร์โค้ด';
+      document.getElementById('scannerModal').classList.add('open');
+      await startLiveCamera();
+    }
+
+    async function switchCameraFacing() {
+      CAMERA_FACING = CAMERA_FACING === 'environment' ? 'user' : 'environment';
+      await startLiveCamera();
+    }
+
+    async function startLiveCamera() {
+      const st = document.getElementById('scannerStatus');
+      st.style.color = '#4b5563';
+      st.textContent = 'กำลังเปิดกล้องสด...';
+      await stopLiveCamera();
+
+      try {
+        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
+          Html5QrcodeSupportedFormats.QR_CODE,
+          Html5QrcodeSupportedFormats.CODE_128,
+          Html5QrcodeSupportedFormats.CODE_39,
+          Html5QrcodeSupportedFormats.EAN_13,
+          Html5QrcodeSupportedFormats.EAN_8,
+          Html5QrcodeSupportedFormats.ITF
+        ] : undefined;
+
+        LIVE_QR = new Html5Qrcode('scannerReader', { formatsToSupport: formats, verbose: false });
+        await LIVE_QR.start(
+          { facingMode: CAMERA_FACING },
+          { fps: 12, qrbox: { width: 250, height: 170 }, aspectRatio: 1.333 },
+          (decodedText) => finishScannerResult(decodedText),
+          () => {}
+        );
+        st.style.color = '#059669';
+        st.textContent = 'กล้องสดพร้อมใช้งาน — ส่อง QR หรือบาร์โค้ดได้เลย';
+      } catch (err) {
+        st.style.color = '#dc2626';
+        st.textContent = 'ไม่สามารถเปิดกล้องสดได้ในโหมดนี้ — กดปุ่มเลือกรูป/ถ่ายรูปด้านล่าง หรือยิงเครื่องสแกน USB/Wireless ได้ทันที';
+      }
+    }
+
+    async function stopLiveCamera() {
+      if (LIVE_QR) {
+        try { await LIVE_QR.stop(); } catch (e) {}
+        try { LIVE_QR.clear(); } catch (e) {}
+        LIVE_QR = null;
+      }
+    }
+
+    async function closeScanner() {
+      document.getElementById('scannerModal').classList.remove('open');
+      await stopLiveCamera();
+    }
+
+    function finishScannerResult(rawText) {
+      const clean = normalizeBarcode(rawText);
+      if (!clean) return;
+      playBeep('ok');
+
+      if (SCAN_TARGET_ID === 'stSerialInput') {
+        addSerialScan(clean);
+      } else if (SCAN_TARGET_ID) {
+        const el = document.getElementById(SCAN_TARGET_ID);
+        if (el) {
+          el.value = clean;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+          el.dispatchEvent(new Event('change', { bubbles: true }));
+          el.focus();
+        }
+      }
+      closeScanner();
+    }
+
+    // ถอดรหัสจากภาพที่บันทึกไว้ในเครื่องหรือถ่ายรูป (รองรับภาพความละเอียดสูง iOS / Android)
+    function resizeImageCanvas(file, maxDim) {
+      return new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(file);
+        const img = new Image();
+        img.onload = () => {
+          URL.revokeObjectURL(url);
+          let w = img.naturalWidth || img.width;
+          let h = img.naturalHeight || img.height;
+          if (Math.max(w, h) > maxDim) {
+            const ratio = maxDim / Math.max(w, h);
+            w = Math.round(w * ratio); h = Math.round(h * ratio);
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          const ctx = c.getContext('2d');
+          ctx.fillStyle = '#FFFFFF';
+          ctx.fillRect(0, 0, w, h);
+          ctx.drawImage(img, 0, 0, w, h);
+          resolve(c);
+        };
+        img.onerror = (e) => { URL.revokeObjectURL(url); reject(e); };
+        img.src = url;
+      });
+    }
+
+    async function decodePhotoFile(file) {
+      for (const maxDim of [1200, 800, 1600]) {
+        const canvas = await resizeImageCanvas(file, maxDim);
+
+        if ('BarcodeDetector' in window) {
+          try {
+            const det = new BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'itf', 'codabar', 'upc_a'] });
+            const res = await det.detect(canvas);
+            if (res && res.length && res[0].rawValue) return res[0].rawValue;
+          } catch (e) {}
+        }
+
+        if (typeof window.jsQR === 'function') {
+          try {
+            const ctx = canvas.getContext('2d');
+            const imgData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            const qr = window.jsQR(imgData.data, imgData.width, imgData.height, { inversionAttempts: 'attemptBoth' });
+            if (qr && qr.data) return qr.data;
+          } catch (e) {}
+        }
+
+        if (typeof window.Html5Qrcode === 'function') {
+          try {
+            const blob = await new Promise(res => canvas.toBlob(res, 'image/jpeg', 0.92));
+            const resized = new File([blob], 'scan.jpg', { type: 'image/jpeg' });
+            let tmp = document.getElementById('tmpPhotoDecoder');
+            if (!tmp) { tmp = document.createElement('div'); tmp.id = 'tmpPhotoDecoder'; tmp.style.display = 'none'; document.body.appendChild(tmp); }
+            const qr = new Html5Qrcode('tmpPhotoDecoder', { verbose: false });
+            const txt = await qr.scanFile(resized, false);
+            qr.clear();
+            if (txt) return txt;
+          } catch (e) {}
+        }
+      }
+      throw new Error('ไม่พบ QR Code หรือบาร์โค้ดในภาพ กรุณาลองเลือกภาพที่ชัดขึ้นครับ');
+    }
+
+    async function handleScannerFile(e) {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      const st = document.getElementById('scannerStatus');
+      st.style.color = '#4f46e5';
+      st.textContent = 'กำลังอ่าน QR / บาร์โค้ดจากภาพ...';
+      try {
+        const code = await decodePhotoFile(file);
+        finishScannerResult(code);
+      } catch (err) {
+        playBeep('error');
+        st.style.color = '#dc2626';
+        st.textContent = err.message;
+      } finally {
+        e.target.value = '';
+      }
+    }
+
+    // เครื่องสแกน USB & Wireless (HID Keyboard) บนคอมพิวเตอร์
+    let HID_BUF = '', HID_TIMER = null;
+    document.addEventListener('keydown', function (e) {
+      const modalOpen = document.getElementById('scannerModal').classList.contains('open');
+      if (modalOpen && e.target.tagName !== 'INPUT') {
+        if (e.key === 'Enter' && HID_BUF.length >= 3) {
+          e.preventDefault();
+          const code = HID_BUF; HID_BUF = '';
+          finishScannerResult(code);
+          return;
+        }
+        if (e.key.length === 1) {
+          HID_BUF += e.key;
+          clearTimeout(HID_TIMER);
+          HID_TIMER = setTimeout(() => { HID_BUF = ''; }, 300);
+        }
+        return;
+      }
+
+      const el = e.target;
+      if (el && el.tagName === 'INPUT' && e.key === 'Enter') {
+        const fixed = normalizeBarcode(el.value);
+        if (fixed !== el.value) {
+          el.value = fixed;
+          el.dispatchEvent(new Event('input', { bubbles: true }));
+        }
+        if (el.id === 'stSerialInput') {
+          e.preventDefault();
+          addSerialScan();
+          return;
+        }
+        if (el.id === 'txSerial') {
+          e.preventDefault();
+          playBeep('ok');
+          lookupTxMeter();
+          document.getElementById('txSapRef').focus();
+          return;
+        }
+        if (el.id === 'txSapRef') {
+          e.preventDefault();
+          playBeep('ok');
+          document.getElementById('txJobType').focus();
+          return;
+        }
+      }
+    }, true);
+
+    // Auto-login หากเคยล็อกอินค้างไว้
+    window.addEventListener('DOMContentLoaded', () => {
+      try {
+        const saved = JSON.parse(localStorage.getItem('nci_user') || 'null');
+        if (saved && saved.userId) { CURRENT_USER = saved; enterApp(); }
+      } catch (e) {}
+    });
+  </script>
+</body>
+</html>
