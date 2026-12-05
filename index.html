@@ -12,6 +12,7 @@
 
   <!-- =========================================================
        เชื่อมต่อ Google Apps Script API อัตโนมัติเมื่อรันบน GitHub Pages
+       (นำ URL เว็บแอปจาก Apps Script มาวางแทนที่ด้านล่าง)
        ========================================================= -->
   <script>
     const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbwxesTTrQ7-tSv8cJwV-RkHrTEF1hmRF6A3LnpI8ywjUPth7NQvKD4solzJa0Cx928c/exec';
@@ -364,6 +365,17 @@
 
             <div id="txMeterPreview" class="meter-preview"></div>
 
+            <div id="txReturnExtra" class="form-grid mt-2">
+              <div class="field">
+                <label id="txUnitLabel">เลขหน่วยมิเตอร์ตอนเบิก / จ่าย (kWh)</label>
+                <input id="txReceivedUnit" type="text" placeholder="ระบุเลขหน่วยมิเตอร์ เช่น 00000 หรือ 12458 (ถ้ามี)" />
+              </div>
+              <div id="txManualMatWrap" class="field hidden">
+                <label>เลือกรหัสพัสดุ (กรณีไม่พบอัตโนมัติใน ZDMR101)</label>
+                <select id="txManualMat"></select>
+              </div>
+            </div>
+
             <div class="field mt-2">
               <label>หมายเหตุ (ถ้ามี)</label>
               <input id="txNote" type="text" placeholder="ระบุรายละเอียดเพิ่มเติม เช่น ชื่อผู้ใช้ไฟ / พื้นที่" />
@@ -683,11 +695,13 @@
       document.getElementById('kpiSection').classList.toggle('hidden', !isStaff);
       document.querySelectorAll('.staff-only').forEach(el => el.classList.toggle('hidden', !isStaff));
 
+      // โหลดค่าเริ่มต้น
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('dispAuthDate').value = today;
       try { SERIAL_SCANS = JSON.parse(localStorage.getItem('nci_serial_scans') || '[]'); } catch (e) { SERIAL_SCANS = []; }
       updateJobTypeOptions();
 
+      // ผู้เบิกเปิดที่ค้นหาสต็อก, เจ้าหน้าที่คลังเปิดที่แดชบอร์ด
       switchTab(isStaff ? 'dashboard' : 'search');
       refreshAllData();
     }
@@ -872,17 +886,72 @@
       document.getElementById('txJobType').innerHTML =
         '<option value="">-- เลือกประเภทงาน --</option>' +
         opts.map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
+      const isReturn = (type === 'คืนคลัง' || type === 'รับเข้าชำรุด');
+      const lbl = document.getElementById('txUnitLabel');
+      const inp = document.getElementById('txReceivedUnit');
+      if (lbl) lbl.textContent = isReturn ? 'เลขหน่วยมิเตอร์ตอนรับคืน (kWh)' : 'เลขหน่วยมิเตอร์ตอนเบิก / จ่าย (kWh)';
+      if (inp) inp.placeholder = isReturn ? 'ระบุเลขหน่วยที่อ่านได้ตอนถอดคืน เช่น 12458' : 'ระบุเลขหน่วยก่อนนำไปติดตั้ง เช่น 00000 (ถ้ามี)';
+      if (!isReturn) document.getElementById('txManualMatWrap').classList.add('hidden');
+      lookupTxMeter();
     }
 
+    function populateManualMatOptions() {
+      const sel = document.getElementById('txManualMat');
+      if (!sel) return;
+      const matMap = {};
+      (APP_DATA.meters || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
+      (APP_DATA.mb52 || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
+      const items = Object.keys(matMap).sort();
+      sel.innerHTML = '<option value="">-- เลือกรหัสพัสดุ --</option>' +
+        items.map(k => `<option value="${esc(k)}" data-desc="${esc(matMap[k])}">${esc(k)} — ${esc(matMap[k])}</option>`).join('');
+    }
+
+    let zdmrLookupTimer = null;
     function lookupTxMeter() {
       const serial = normalizeBarcode(document.getElementById('txSerial').value);
+      const txType = document.getElementById('txType').value;
       const box = document.getElementById('txMeterPreview');
-      if (!serial) { box.style.display = 'none'; return; }
+      const manWrap = document.getElementById('txManualMatWrap');
+      clearTimeout(zdmrLookupTimer);
+      if (!serial) { box.style.display = 'none'; manWrap.classList.add('hidden'); return; }
+
       const m = (APP_DATA.meters || []).find(x => x.serial === serial);
       box.style.display = 'block';
       if (m) {
-        box.innerHTML = `<strong>พบข้อมูลในคลัง:</strong> ${esc(m.material)} — ${esc(m.desc)} | ประเภทสต็อค: <strong>${esc(m.stockType)}</strong> | สถานะปัจจุบัน: ${statusBadge(m.status)}`;
+        manWrap.classList.add('hidden');
+        box.innerHTML = `<strong>พบข้อมูลในคลัง (Master_Meters):</strong> ${esc(m.material)} — ${esc(m.desc)} | ประเภทสต็อค: <strong>${esc(m.stockType)}</strong> | สถานะปัจจุบัน: ${statusBadge(m.status)}`;
+        return;
+      }
+
+      if (txType === 'คืนคลัง' || txType === 'รับเข้าชำรุด') {
+        box.innerHTML = `<span style="color:var(--pea-purple);">ไม่พบใน Master_Meters — กำลังตรวจสอบในฐานข้อมูลติดตั้งหน้างาน (ZDMR101)...</span>`;
+        zdmrLookupTimer = setTimeout(() => {
+          google.script.run
+            .withSuccessHandler(res => {
+              if (normalizeBarcode(document.getElementById('txSerial').value) !== serial) return;
+              if (res && res.ok && res.meter) {
+                const z = res.meter;
+                box.innerHTML = `<strong style="color:var(--ok);">พบใน ZDMR101 (ติดตั้งหน้างาน):</strong> ${esc(z.material || 'ยังไม่จับคู่รหัส')} — ${esc(z.desc)} | แอมป์/อัตราส่วน: <strong>${esc(z.ampRatio || '-')}</strong> | สถานะ: <span class="badge b-purple">${esc(z.status)}</span>`;
+                if (!z.material) {
+                  populateManualMatOptions();
+                  manWrap.classList.remove('hidden');
+                } else {
+                  manWrap.classList.add('hidden');
+                }
+              } else {
+                box.innerHTML = `<span style="color:var(--warn);">ไม่พบในทั้ง Master_Meters และ ZDMR101 — สามารถเลือกรหัสพัสดุด้านล่างเพื่อรับเข้าคลังใหม่ได้</span>`;
+                populateManualMatOptions();
+                manWrap.classList.remove('hidden');
+              }
+            })
+            .withFailureHandler(() => {
+              populateManualMatOptions();
+              manWrap.classList.remove('hidden');
+            })
+            .lookupMeterGlobal(serial);
+        }, 350);
       } else {
+        manWrap.classList.add('hidden');
         box.innerHTML = `<span style="color:var(--err);">ไม่พบเลขที่ผลิตภัณฑ์ "${esc(serial)}" ในฐานข้อมูล Master_Meters</span>`;
       }
     }
@@ -895,11 +964,16 @@
 
     function submitTx(e) {
       e.preventDefault();
+      const matSel = document.getElementById('txManualMat');
+      const optEl = matSel && matSel.selectedIndex > 0 ? matSel.options[matSel.selectedIndex] : null;
       const payload = {
         txType: document.getElementById('txType').value,
         serial: normalizeBarcode(document.getElementById('txSerial').value),
         sapRef: normalizeBarcode(document.getElementById('txSapRef').value),
         jobType: document.getElementById('txJobType').value,
+        receivedUnit: (document.getElementById('txReceivedUnit').value || '').trim(),
+        overrideMaterial: optEl ? optEl.value : '',
+        overrideDesc: optEl ? (optEl.dataset.desc || '') : '',
         note: document.getElementById('txNote').value.trim(),
         userName: CURRENT_USER.name,
         userRole: CURRENT_USER.role
@@ -988,6 +1062,7 @@
         note: noteInp.value.trim()
       });
 
+      // เรียงลำดับตามรหัสพัสดุ -> เลขที่ผลิตภัณฑ์อัตโนมัติ
       SERIAL_SCANS.sort((a, b) => {
         const mc = a.material.localeCompare(b.material, 'th', { numeric: true });
         if (mc !== 0) return mc;
