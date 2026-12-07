@@ -1,9 +1,40 @@
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="th">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>INCI METER STOCK — ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟส.นครชัยศรี</title>
+  <title>NCI METER STOCK — ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟส.นครชัยศรี</title>
 
   <!-- Chart.js, Html5Qrcode (QR + 1D Barcode), jsQR (Photo QR Fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
@@ -205,7 +236,7 @@
       <form id="loginForm" onsubmit="handleLogin(event)">
         <div class="field mb-2">
           <label>รหัสพนักงาน</label>
-          <input id="loginUser" type="text" placeholder="กรอกรหัสพนักงาน" required autocomplete="username" />
+          <input id="loginUser" type="text" placeholder="กรองรหัสพนักงาน" required autocomplete="username" />
         </div>
         <div class="field mb-2">
           <label>รหัสผ่าน</label>
@@ -244,6 +275,7 @@
       <div class="tabs">
         <button id="tabBtn-dashboard" class="tab-btn staff-only" onclick="switchTab('dashboard')">แดชบอร์ด</button>
         <button id="tabBtn-search" class="tab-btn" onclick="switchTab('search')">ค้นหาสต็อก</button>
+        <button id="tabBtn-receive" class="tab-btn staff-only" onclick="switchTab('receive')">รับเข้าพัสดุ</button>
         <button id="tabBtn-tx" class="tab-btn" onclick="switchTab('tx')">ขอเบิก / บันทึกคลัง</button>
         <button id="tabBtn-queue" class="tab-btn staff-only" onclick="switchTab('queue')">รายการรอจ่าย (<span id="badgeQueue">0</span>)</button>
         <button id="tabBtn-stocktake" class="tab-btn staff-only" onclick="switchTab('stocktake')">ตรวจนับ / กระทบยอด SAP</button>
@@ -386,6 +418,124 @@
               <button type="button" class="btn btn-light" onclick="resetTxForm()">ล้างฟอร์ม</button>
             </div>
           </form>
+        </div>
+      </section>
+
+      <!-- ========== TAB 3.5: BULK RECEIVE (STAFF ONLY) ========== -->
+      <section id="tab-receive" class="tab-pane hidden">
+        <div class="card">
+          <div class="card-title">
+            <span>รับเข้าพัสดุเข้าคลัง (เฉพาะเจ้าหน้าที่คลัง)</span>
+            <span style="font-size:12px;color:var(--ok);font-weight:600;">รองรับยิงบาร์โค้ดรัว + กรอกช่วงเลข (เช่น 690000001 ถึง 690000100)</span>
+          </div>
+
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>รหัสพัสดุ (1-06-...) *</label>
+              <select id="rcvMaterialSelect" onchange="onRcvMatChange()"></select>
+            </div>
+            <div class="field">
+              <label>รหัสพัสดุ (กรณีพิมพ์รหัสใหม่เอง)</label>
+              <input id="rcvMaterialCustom" type="text" placeholder="เช่น 1-06-005-0019 (เว้นว่างหากเลือกจากด้านซ้าย)" />
+            </div>
+            <div class="field">
+              <label>คำอธิบายพัสดุ *</label>
+              <input id="rcvDesc" type="text" placeholder="จะกรอกให้อัตโนมัติเมื่อเลือกรหัสพัสดุ" />
+            </div>
+            <div class="field">
+              <label>เลขที่ใบรับ / อ้างอิง SAP (GR / PO)</label>
+              <div class="input-with-scan">
+                <input id="rcvSapRef" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์เลขที่ใบรับ" />
+                <button type="button" class="btn btn-primary" onclick="openScanner('rcvSapRef', 'สแกนเลขที่ใบรับ / SAP')">สแกน QR</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>ประเภทสต็อค *</label>
+              <select id="rcvStockType">
+                <option value="01">01 — พร้อมจ่าย (ปกติ)</option>
+                <option value="02">02 — พร้อมจ่าย (สต็อค 02)</option>
+                <option value="07">07 — รอจำหน่าย</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>แบทช์ (Batch) *</label>
+              <select id="rcvBatch">
+                <option value="N">N — พัสดุใหม่</option>
+                <option value="R">R — พัสดุปรับปรุง / ใช้แล้ว</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ยี่ห้อ / ชื่อผลิตภัณฑ์</label>
+              <input id="rcvBrand" type="text" placeholder="เช่น MITSUBISHI, HOLLEY, EDMI" />
+            </div>
+            <div class="field">
+              <label>รุ่น / ปีที่ผลิต</label>
+              <div class="flex-row" style="gap:6px;">
+                <input id="rcvModel" type="text" placeholder="รุ่น (ถ้ามี)" style="flex:1;" />
+                <input id="rcvYear" type="text" placeholder="ปี เช่น 2026" style="width:110px;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="field mb-2">
+            <label>หมายเหตุล็อตนี้ (ถ้ามี)</label>
+            <input id="rcvNote" type="text" placeholder="เช่น รับเข้าจากคลังหลัก นครปฐม งวดที่ 1" />
+          </div>
+        </div>
+
+        <!-- 2 วิธีเพิ่มเลขที่ผลิตภัณฑ์ -->
+        <div class="form-grid mb-2">
+          <!-- วิธีที่ 1: กรอกช่วงเลข -->
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title" style="font-size:14.5px;">วิธีที่ 1: เพิ่มแบบช่วงเลข (Serial Range)</div>
+            <div class="form-grid" style="grid-template-columns:1fr 1fr;">
+              <div class="field">
+                <label>เลขเริ่มต้น *</label>
+                <input id="rcvRangeStart" type="text" placeholder="เช่น 690000001" />
+              </div>
+              <div class="field">
+                <label>เลขสิ้นสุด *</label>
+                <input id="rcvRangeEnd" type="text" placeholder="เช่น 690000100" />
+              </div>
+            </div>
+            <div class="mt-2">
+              <button type="button" class="btn btn-primary" onclick="generateReceiveRange()">สร้างรายการตามช่วงเลข</button>
+            </div>
+          </div>
+
+          <!-- วิธีที่ 2: ยิงบาร์โค้ด / สแกน QR -->
+          <div class="card" style="margin-bottom:0;">
+            <div class="card-title" style="font-size:14.5px;">วิธีที่ 2: ยิงบาร์โค้ด / สแกน QR ต่อเนื่อง</div>
+            <div class="field">
+              <label>ยิง USB / Wireless Scanner แล้วกด Enter เพื่อเพิ่มทันที</label>
+              <div class="input-with-scan">
+                <input id="rcvScanInput" type="text" placeholder="ยิงบาร์โค้ดรัวๆ ได้เลย..." />
+                <button type="button" class="btn btn-primary" onclick="openScanner('rcvScanInput', 'สแกนรับพัสดุเข้าคลัง')">สแกน QR</button>
+                <button type="button" class="btn btn-ok" onclick="addReceiveScan()">เพิ่ม</button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ตารางรายการที่เตรียมรับเข้า -->
+        <div class="card">
+          <div class="card-title">
+            <span>รายการเตรียมรับเข้าคลัง (<span id="rcvCountTotal">0</span> เครื่อง)</span>
+            <div class="flex-row">
+              <button type="button" class="btn btn-light btn-sm" onclick="removeDuplicateReceiveItems()">ตัดเลขซ้ำออก</button>
+              <button type="button" class="btn btn-err btn-sm" onclick="clearReceiveList()">ล้างรายการ</button>
+              <button id="btnBulkReceive" type="button" class="btn btn-ok" onclick="submitBulkReceive()">ยืนยันรับเข้าคลังทั้งหมด</button>
+            </div>
+          </div>
+          <div id="rcvStats" class="flex-row mb-2" style="font-size:13px;"></div>
+          <div class="table-wrap" style="max-height:420px;">
+            <table>
+              <thead>
+                <tr><th>ลำดับ</th><th>เลขที่ผลิตภัณฑ์ (Serial No.)</th><th>สถานะตรวจสอบ</th><th>ลบ</th></tr>
+              </thead>
+              <tbody id="rcvBody"></tbody>
+            </table>
+          </div>
         </div>
       </section>
 
@@ -740,6 +890,7 @@
 
     function renderAll() {
       renderKpiAndDashboard();
+      populateReceiveMaterials();
       renderSearchTable();
       renderQueueTable();
       renderSerialStocktakeTable();
@@ -995,6 +1146,178 @@
           playBeep('error'); showToast(err.message);
         })
         .submitTransaction(payload);
+    }
+
+    /* ============================================================
+       BULK RECEIVE METERS (รับเข้าพัสดุจำนวนมาก — เฉพาะเจ้าหน้าที่คลัง)
+       ============================================================ */
+    let RCV_LIST = [];
+
+    function populateReceiveMaterials() {
+      const sel = document.getElementById('rcvMaterialSelect');
+      if (!sel) return;
+      const prev = sel.value;
+      const matMap = {};
+      (APP_DATA.meters || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
+      (APP_DATA.mb52 || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
+      const keys = Object.keys(matMap).sort();
+      sel.innerHTML = '<option value="">-- เลือกรหัสพัสดุ 1-06- --</option>' +
+        keys.map(k => `<option value="${esc(k)}" data-desc="${esc(matMap[k])}">${esc(k)} — ${esc(matMap[k])}</option>`).join('');
+      if (prev) sel.value = prev;
+    }
+
+    function onRcvMatChange() {
+      const sel = document.getElementById('rcvMaterialSelect');
+      const opt = sel.selectedIndex > 0 ? sel.options[sel.selectedIndex] : null;
+      if (opt && opt.dataset.desc) {
+        document.getElementById('rcvDesc').value = opt.dataset.desc;
+      }
+    }
+
+    function addReceiveScan(overrideCode) {
+      const inp = document.getElementById('rcvScanInput');
+      const code = normalizeBarcode(overrideCode !== undefined ? overrideCode : inp.value);
+      if (!code) return;
+      if (RCV_LIST.includes(code)) {
+        playBeep('warn');
+        showToast('เลขซ้ำในล็อตนี้แล้ว: ' + code);
+        inp.value = ''; inp.focus();
+        return;
+      }
+      RCV_LIST.push(code);
+      playBeep('ok');
+      inp.value = '';
+      renderReceiveList();
+      inp.focus();
+    }
+
+    function generateReceiveRange() {
+      const startRaw = normalizeBarcode(document.getElementById('rcvRangeStart').value);
+      const endRaw = normalizeBarcode(document.getElementById('rcvRangeEnd').value);
+      if (!startRaw || !endRaw) { showToast('กรุณากรอกเลขเริ่มต้นและเลขสิ้นสุด'); return; }
+
+      const m1 = startRaw.match(/^(.*?)(\d+)$/);
+      const m2 = endRaw.match(/^(.*?)(\d+)$/);
+      if (!m1 || !m2 || m1[1] !== m2[1]) {
+        showToast('รูปแบบเลขเริ่มต้นและเลขสิ้นสุดไม่ตรงกัน (เช่น 690000001 ถึง 690000100)');
+        return;
+      }
+      const prefix = m1[1];
+      const padLen = Math.max(m1[2].length, m2[2].length);
+      const n1 = parseInt(m1[2], 10);
+      const n2 = parseInt(m2[2], 10);
+      if (isNaN(n1) || isNaN(n2) || n2 < n1) {
+        showToast('เลขสิ้นสุดต้องมากกว่าหรือเท่ากับเลขเริ่มต้น');
+        return;
+      }
+      const count = n2 - n1 + 1;
+      if (count > 2000) {
+        showToast('สร้างได้สูงสุดครั้งละ 2,000 เครื่อง (คุณระบุ ' + count.toLocaleString() + ' เครื่อง)');
+        return;
+      }
+
+      const existingInList = new Set(RCV_LIST);
+      let added = 0;
+      for (let n = n1; n <= n2; n++) {
+        const serial = prefix + String(n).padStart(padLen, '0');
+        if (!existingInList.has(serial)) {
+          RCV_LIST.push(serial);
+          existingInList.add(serial);
+          added++;
+        }
+      }
+      playBeep('ok');
+      showToast('สร้างรายการเพิ่ม ' + added.toLocaleString() + ' เครื่องเรียบร้อย');
+      renderReceiveList();
+    }
+
+    function removeReceiveItem(serial) {
+      RCV_LIST = RCV_LIST.filter(s => s !== serial);
+      renderReceiveList();
+    }
+
+    function removeDuplicateReceiveItems() {
+      const dbSet = new Set((APP_DATA.meters || []).map(m => m.serial));
+      const before = RCV_LIST.length;
+      RCV_LIST = RCV_LIST.filter(s => !dbSet.has(s));
+      showToast('ตัดเลขที่มีในคลังแล้วออก ' + (before - RCV_LIST.length) + ' เครื่อง');
+      renderReceiveList();
+    }
+
+    function clearReceiveList() {
+      if (!RCV_LIST.length) return;
+      if (!confirm('ล้างรายการที่เตรียมรับเข้าทั้งหมด?')) return;
+      RCV_LIST = [];
+      renderReceiveList();
+    }
+
+    function renderReceiveList() {
+      const dbSet = new Set((APP_DATA.meters || []).map(m => m.serial));
+      let newCnt = 0, dupCnt = 0;
+      RCV_LIST.forEach(s => dbSet.has(s) ? dupCnt++ : newCnt++);
+
+      document.getElementById('rcvCountTotal').textContent = RCV_LIST.length.toLocaleString();
+      document.getElementById('rcvStats').innerHTML = `
+        <span class="badge b-ok">พร้อมรับเข้า (เลขใหม่): ${newCnt.toLocaleString()} เครื่อง</span>
+        <span class="badge b-err">มีในคลังแล้ว (จะข้ามอัตโนมัติ): ${dupCnt.toLocaleString()} เครื่อง</span>
+      `;
+      if (!RCV_LIST.length) {
+        document.getElementById('rcvBody').innerHTML = '<tr><td colspan="4" style="text-align:center;color:var(--muted);">ยังไม่มีรายการ — กรอกช่วงเลขหรือยิงบาร์โค้ดด้านบนได้เลย</td></tr>';
+        return;
+      }
+      document.getElementById('rcvBody').innerHTML = RCV_LIST.slice(0, 500).map((s, idx) => {
+        const isDup = dbSet.has(s);
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${esc(s)}</strong></td>
+            <td>${isDup ? '<span class="badge b-err">ซ้ำ (มีในคลังแล้ว)</span>' : '<span class="badge b-ok">พร้อมรับเข้า</span>'}</td>
+            <td><button class="btn btn-err btn-sm" onclick="removeReceiveItem('${esc(s)}')">ลบ</button></td>
+          </tr>`;
+      }).join('') + (RCV_LIST.length > 500 ? `<tr><td colspan="4" style="text-align:center;color:var(--muted);">แสดง 500 รายการแรก จากทั้งหมด ${RCV_LIST.length.toLocaleString()} เครื่อง (บันทึกจริงครบทั้งหมด)</td></tr>` : '');
+    }
+
+    function submitBulkReceive() {
+      const customMat = document.getElementById('rcvMaterialCustom').value.trim();
+      const selMat = document.getElementById('rcvMaterialSelect').value.trim();
+      const material = customMat || selMat;
+      const desc = document.getElementById('rcvDesc').value.trim();
+      if (!material) { showToast('กรุณาเลือกรหัสพัสดุหรือพิมพ์รหัสพัสดุ'); return; }
+      if (!RCV_LIST.length) { showToast('ยังไม่มีเลขที่ผลิตภัณฑ์ที่จะรับเข้า'); return; }
+      if (!confirm(`ยืนยันรับพัสดุรหัส ${material} จำนวน ${RCV_LIST.length.toLocaleString()} เครื่อง เข้าคลัง?`)) return;
+
+      const btn = document.getElementById('btnBulkReceive');
+      btn.disabled = true; btn.textContent = 'กำลังบันทึกรับเข้า...';
+
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false; btn.textContent = 'ยืนยันรับเข้าคลังทั้งหมด';
+          if (!res || !res.ok) { playBeep('error'); showToast((res && res.message) || 'รับเข้าไม่สำเร็จ'); return; }
+          playBeep('ok');
+          showToast(res.message);
+          RCV_LIST = [];
+          document.getElementById('rcvRangeStart').value = '';
+          document.getElementById('rcvRangeEnd').value = '';
+          renderReceiveList();
+          refreshAllData();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false; btn.textContent = 'ยืนยันรับเข้าคลังทั้งหมด';
+          playBeep('error'); showToast(err.message);
+        })
+        .bulkReceiveMeters({
+          material,
+          desc,
+          stockType: document.getElementById('rcvStockType').value,
+          batch: document.getElementById('rcvBatch').value,
+          brand: document.getElementById('rcvBrand').value.trim(),
+          model: document.getElementById('rcvModel').value.trim(),
+          mfgYear: document.getElementById('rcvYear').value.trim(),
+          sapRef: normalizeBarcode(document.getElementById('rcvSapRef').value),
+          note: document.getElementById('rcvNote').value.trim(),
+          userName: CURRENT_USER.name,
+          serials: RCV_LIST
+        });
     }
 
     /* ============================================================
@@ -1426,6 +1749,8 @@
 
       if (SCAN_TARGET_ID === 'stSerialInput') {
         addSerialScan(clean);
+      } else if (SCAN_TARGET_ID === 'rcvScanInput') {
+        addReceiveScan(clean);
       } else if (SCAN_TARGET_ID) {
         const el = document.getElementById(SCAN_TARGET_ID);
         if (el) {
@@ -1548,6 +1873,11 @@
         if (el.id === 'stSerialInput') {
           e.preventDefault();
           addSerialScan();
+          return;
+        }
+        if (el.id === 'rcvScanInput') {
+          e.preventDefault();
+          addReceiveScan();
           return;
         }
         if (el.id === 'txSerial') {
