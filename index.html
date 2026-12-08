@@ -7,7 +7,7 @@
 
   <!-- Chart.js, Html5Qrcode (QR + 1D Barcode), jsQR (Photo QR Fallback) -->
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
-  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 
   <!-- =========================================================
@@ -201,11 +201,11 @@
   <div id="loginScreen" class="login-wrap">
     <div class="login-card">
       <div class="login-title">NCI METER STOCK</div>
-      <div class="login-sub">ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟส.นครชัยศรี (PEA)</div>
+      <div class="login-sub">ระบบบริหารจัดการคลังมิเตอร์ย่อย กฟอ.นครชัยศรี (PEA)</div>
       <form id="loginForm" onsubmit="handleLogin(event)">
         <div class="field mb-2">
           <label>รหัสพนักงาน</label>
-          <input id="loginUser" type="text" placeholder="กรอกรหัสพนักงาน" required autocomplete="username" />
+          <input id="loginUser" type="text" placeholder="เช่น TEST01 หรือ TEST02" required autocomplete="username" />
         </div>
         <div class="field mb-2">
           <label>รหัสผ่าน</label>
@@ -1654,9 +1654,11 @@
     let LIVE_QR = null;
     let SCAN_TARGET_ID = null;
     let CAMERA_FACING = 'environment';
+    let SCAN_LOCKED = false;
 
     async function openScanner(targetId, title) {
       SCAN_TARGET_ID = targetId;
+      SCAN_LOCKED = false;
       document.getElementById('scannerTitle').textContent = title || 'สแกน QR / บาร์โค้ด';
       document.getElementById('scannerModal').classList.add('open');
       await startLiveCamera();
@@ -1673,28 +1675,63 @@
       st.textContent = 'กำลังเปิดกล้องสด...';
       await stopLiveCamera();
 
-      try {
-        const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
-          Html5QrcodeSupportedFormats.QR_CODE,
-          Html5QrcodeSupportedFormats.CODE_128,
-          Html5QrcodeSupportedFormats.CODE_39,
-          Html5QrcodeSupportedFormats.EAN_13,
-          Html5QrcodeSupportedFormats.EAN_8,
-          Html5QrcodeSupportedFormats.ITF
-        ] : undefined;
+      if (typeof Html5Qrcode === 'undefined') {
+        st.style.color = '#dc2626';
+        st.textContent = 'โหลดตัวอ่านกล้องไม่สำเร็จ (เช็กอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ) หรือใช้ปุ่มเลือกรูปด้านล่างแทน';
+        return;
+      }
 
+      if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        st.style.color = '#dc2626';
+        st.textContent = 'เบราว์เซอร์นี้ไม่รองรับกล้องสด (ต้องเปิดผ่านลิงก์ https:// บน Safari หรือ Chrome โดยตรง ไม่ใช่ในแอป LINE)';
+        return;
+      }
+
+      const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
+        Html5QrcodeSupportedFormats.QR_CODE,
+        Html5QrcodeSupportedFormats.CODE_128,
+        Html5QrcodeSupportedFormats.CODE_39,
+        Html5QrcodeSupportedFormats.EAN_13,
+        Html5QrcodeSupportedFormats.EAN_8,
+        Html5QrcodeSupportedFormats.ITF
+      ] : undefined;
+
+      const scanCfg = {
+        fps: 10,
+        qrbox: (w, h) => {
+          const side = Math.max(160, Math.floor(Math.min(w, h) * 0.78));
+          return { width: side, height: Math.floor(side * 0.72) };
+        }
+      };
+
+      try {
         LIVE_QR = new Html5Qrcode('scannerReader', { formatsToSupport: formats, verbose: false });
-        await LIVE_QR.start(
-          { facingMode: CAMERA_FACING },
-          { fps: 12, qrbox: { width: 250, height: 170 }, aspectRatio: 1.333 },
-          (decodedText) => finishScannerResult(decodedText),
-          () => {}
-        );
+        try {
+          await LIVE_QR.start(
+            { facingMode: CAMERA_FACING },
+            scanCfg,
+            (decodedText) => finishScannerResult(decodedText),
+            () => {}
+          );
+        } catch (firstErr) {
+          // Fallback: ดึงรายการกล้องจริงแล้วเลือกกล้องหลัง (แก้ปัญหา iOS/Android บางรุ่น)
+          const cams = await Html5Qrcode.getCameras();
+          if (!cams || !cams.length) throw firstErr;
+          const backCam = cams.find(c => /back|rear|environment/i.test(c.label || '')) || cams[cams.length - 1];
+          const chosen = CAMERA_FACING === 'user' ? cams[0] : backCam;
+          await LIVE_QR.start(
+            chosen.id,
+            scanCfg,
+            (decodedText) => finishScannerResult(decodedText),
+            () => {}
+          );
+        }
         st.style.color = '#059669';
         st.textContent = 'กล้องสดพร้อมใช้งาน — ส่อง QR หรือบาร์โค้ดได้เลย';
       } catch (err) {
+        const msg = (err && (err.message || err.name)) ? String(err.message || err.name) : String(err || '');
         st.style.color = '#dc2626';
-        st.textContent = 'ไม่สามารถเปิดกล้องสดได้ในโหมดนี้ — กดปุ่มเลือกรูป/ถ่ายรูปด้านล่าง หรือยิงเครื่องสแกน USB/Wireless ได้ทันที';
+        st.textContent = 'เปิดกล้องสดไม่ได้ (' + msg + ') — กดปุ่มเลือกรูป/ถ่ายรูปด้านล่าง หรือยิงเครื่องสแกน USB/Wireless ได้ทันที';
       }
     }
 
@@ -1712,8 +1749,10 @@
     }
 
     function finishScannerResult(rawText) {
+      if (SCAN_LOCKED) return;
       const clean = normalizeBarcode(rawText);
       if (!clean) return;
+      SCAN_LOCKED = true;
       playBeep('ok');
 
       if (SCAN_TARGET_ID === 'stSerialInput') {
