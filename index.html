@@ -9,6 +9,8 @@
   <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@zxing/library@0.21.3/umd/index.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 
   <!-- =========================================================
        เชื่อมต่อ Google Apps Script API อัตโนมัติเมื่อรันบน GitHub Pages
@@ -576,9 +578,11 @@
         <!-- SUB 2: MB52 RECONCILE & SAP SYNC -->
         <div id="stSub-mb52" class="card hidden">
           <div class="card-title">
-            <span>กระทบยอดรวม IQ09 vs MB52 & ซิงค์ไฟล์ SAP (01_Inbox)</span>
-            <div class="flex-row">
-              <button id="btnSapSync" class="btn btn-warn" onclick="runSapSync()">ซิงค์ไฟล์ SAP จาก 01_Inbox</button>
+            <span>กระทบยอดรวม IQ09 vs MB52 & ซิงค์ไฟล์ SAP</span>
+            <div class="flex-row" style="flex-wrap:wrap;">
+              <input id="sapFileInput" type="file" accept=".xlsx,.xls,.csv,.txt" multiple class="hidden" onchange="handleSapFileUpload(event)" />
+              <button id="btnSapUpload" class="btn btn-primary" onclick="document.getElementById('sapFileInput').click()">อัปโหลดไฟล์ SAP จากเครื่อง (IQ09 / MB52 / ZDMR101)</button>
+              <button id="btnSapSync" class="btn btn-light btn-sm" onclick="runSapSync()">ซิงค์จาก 01_Inbox</button>
               <button class="btn btn-ok" onclick="saveMb52Reconcile()">บันทึกผลกระทบยอดลงชีท</button>
             </div>
           </div>
@@ -678,7 +682,12 @@
         </div>
       </div>
 
-      <div id="scannerReader"></div>
+      <div id="scannerReader" style="position:relative;width:100%;height:280px;background:#000;border-radius:12px;overflow:hidden;">
+        <video id="liveCamVideo" autoplay muted playsinline webkit-playsinline style="width:100%;height:100%;object-fit:cover;display:block;"></video>
+        <div style="position:absolute;inset:0;pointer-events:none;display:flex;align-items:center;justify-content:center;">
+          <div style="width:74%;height:56%;border:2.5px solid #22c55e;border-radius:12px;box-shadow:0 0 0 9999px rgba(0,0,0,.32);"></div>
+        </div>
+      </div>
       <div id="scannerStatus" style="font-size:13px;color:var(--muted);margin:10px 0;text-align:center;font-weight:600;">กำลังเปิดกล้องสด...</div>
 
       <!-- ไม่ล็อก capture เพื่อให้เลือกได้ทั้ง "ภาพที่บันทึกไว้ในคลังรูป" และ "ถ่ายรูป" ทั้ง iOS และ Android -->
@@ -1500,6 +1509,249 @@
         .runSapSyncFromWeb(CURRENT_USER.name);
     }
 
+    function callGasPromise_(fnName, ...args) {
+      return new Promise((resolve, reject) => {
+        google.script.run
+          .withSuccessHandler(resolve)
+          .withFailureHandler(reject)
+          [fnName](...args);
+      });
+    }
+
+    function decodeSapTextBuffer_(buf) {
+      const encodings = ['utf-16le', 'utf-8', 'windows-874'];
+      for (const enc of encodings) {
+        try {
+          const txt = new TextDecoder(enc).decode(buf).replace(/^\uFEFF/, '');
+          if (txt.includes('1-06-') || txt.includes('หมายเลข PEA') || txt.includes('เลขที่ผลิตภัณฑ์')) {
+            return txt;
+          }
+        } catch (_) {}
+      }
+      return '';
+    }
+
+    function fmtExcelDate_(v) {
+      if (v == null || v === '') return '';
+      if (v instanceof Date && !isNaN(v.getTime())) {
+        const y = v.getFullYear();
+        const m = String(v.getMonth() + 1).padStart(2, '0');
+        const d = String(v.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return String(v).trim();
+    }
+
+    function parseIq09FromBuffer_(buf) {
+      let rows = null;
+      let hdrIdx = 0;
+      const txt = decodeSapTextBuffer_(buf);
+      if (txt && txt.includes('\t') && txt.includes('เลขที่ผลิตภัณฑ์')) {
+        rows = txt.split(/\r?\n/).filter(Boolean).map(l => l.split('\t').map(c => c.trim()));
+        hdrIdx = rows.findIndex(r => r.includes('วัสดุ') && r.includes('เลขที่ผลิตภัณฑ์'));
+        if (hdrIdx === -1) hdrIdx = 0;
+      } else {
+        if (typeof XLSX === 'undefined') throw new Error('ยังโหลดไลบรารีอ่านไฟล์ Excel ไม่สำเร็จ กรุณารีเฟรชหน้าเว็บ');
+        const wb = XLSX.read(buf, { type: 'array', cellDates: true });
+        const names = wb.SheetNames.slice().sort((a, b) => (a === 'Sheet1' ? -1 : b === 'Sheet1' ? 1 : 0));
+        for (const name of names) {
+          const cand = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, defval: '' });
+          const idx = cand.slice(0, 20).findIndex(r => {
+            const line = r.map(c => String(c || '').trim());
+            return line.includes('วัสดุ') && line.includes('เลขที่ผลิตภัณฑ์');
+          });
+          if (idx !== -1) {
+            rows = cand;
+            hdrIdx = idx;
+            break;
+          }
+        }
+        if (!rows && wb.SheetNames.length) {
+          rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, defval: '' });
+        }
+      }
+
+      if (!rows || rows.length <= hdrIdx + 1) throw new Error('ไม่พบข้อมูลตารางในไฟล์ IQ09');
+      const hdr = rows[hdrIdx].map(c => String(c || '').trim());
+      const col = (name, defIdx) => { const idx = hdr.indexOf(name); return idx !== -1 ? idx : defIdx; };
+
+      const cMat = col('วัสดุ', 0), cDesc = col('คำอธิบาย', 1), cSloc = col('ที่เก็บสินค้า', 2),
+            cPlant = col('โรงงาน', 3), cSys = col('สถานะระบบ', 4), cSer = col('เลขที่ผลิตภัณฑ์', 5),
+            cStType = col('ประเภทสต็อค', 6), cBatch = col('แบทช์', 7), cBrand = col('ชื่อผลิตภัณฑ์', 8),
+            cModel = col('เลขที่รุ่น', 9), cMfgYear = col('ปีที่ผลิต', 14), cUpdated = col('ปป.เมื่อ', 17);
+
+      const out = [];
+      for (let i = hdrIdx + 1; i < rows.length; i++) {
+        const r = rows[i];
+        const mat = String(r[cMat] || '').trim();
+        const serial = String(r[cSer] || '').trim();
+        if (!mat.startsWith('1-06-') || !serial) continue;
+        out.push({
+          material: mat,
+          serial: serial,
+          desc: String(r[cDesc] || '').trim(),
+          brand: String(r[cBrand] || '').trim(),
+          model: String(r[cModel] || '').trim(),
+          mfgYear: String(r[cMfgYear] || '').trim(),
+          sloc: String(r[cSloc] || '').trim(),
+          plant: String(r[cPlant] || '').trim(),
+          sysStatus: String(r[cSys] || '').trim(),
+          stockType: String(r[cStType] || '').trim(),
+          batch: String(r[cBatch] || '').trim(),
+          updatedDate: fmtExcelDate_(r[cUpdated])
+        });
+      }
+      return out;
+    }
+
+    function parseMb52FromBuffer_(buf) {
+      let linesCols = null;
+      const txt = decodeSapTextBuffer_(buf);
+      if (txt && txt.includes('1-06-')) {
+        linesCols = txt.split(/\r?\n/).map(l => l.split('\t').map(c => c.trim()));
+      } else if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sh = wb.Sheets[wb.SheetNames[0]];
+        linesCols = XLSX.utils.sheet_to_json(sh, { header: 1, defval: '' }).map(r => r.map(c => String(c || '').trim()));
+      }
+      if (!linesCols) throw new Error('ไม่สามารถอ่านไฟล์ MB52 ได้');
+
+      const out = [];
+      let curMat = null;
+      for (const cols of linesCols) {
+        if (!cols.some(Boolean)) continue;
+        const matCol = cols.findIndex(c => /^\d-\d{2}-\d{3}-\d{4}/.test(c));
+        if (matCol !== -1) {
+          const mat = cols[matCol];
+          if (mat.startsWith('1-06-')) {
+            curMat = { material: mat, desc: cols[4] || cols[matCol + 1] || '', plant: cols[8] || cols[matCol + 2] || '' };
+          } else {
+            curMat = null;
+          }
+          continue;
+        }
+        if (curMat) {
+          const sloc = cols[1] || '';
+          const batch = cols[3] || '';
+          const qtyRaw = String(cols[5] || '').replace(/,/g, '');
+          const unit = cols[6] || '';
+          if (sloc && qtyRaw !== '' && !isNaN(parseFloat(qtyRaw))) {
+            out.push({
+              material: curMat.material, desc: curMat.desc, plant: curMat.plant,
+              sloc: sloc, batch: batch, qty: parseFloat(qtyRaw), unit: unit
+            });
+          }
+        }
+      }
+      return out;
+    }
+
+    function parseZdmr101FromBuffer_(buf) {
+      let linesCols = null;
+      const txt = decodeSapTextBuffer_(buf);
+      if (txt && txt.includes('หมายเลข PEA')) {
+        linesCols = txt.split(/\r?\n/).map(l => l.split('\t').map(c => c.trim()));
+      } else if (typeof XLSX !== 'undefined') {
+        const wb = XLSX.read(buf, { type: 'array' });
+        const sh = wb.Sheets[wb.SheetNames[0]];
+        linesCols = XLSX.utils.sheet_to_json(sh, { header: 1, defval: '' }).map(r => r.map(c => String(c || '').trim()));
+      }
+      if (!linesCols) throw new Error('ไม่พบหัวคอลัมน์ "หมายเลข PEA" ในไฟล์ ZDMR101');
+
+      const hdrIdx = linesCols.slice(0, 40).findIndex(r => r.includes('หมายเลข PEA'));
+      if (hdrIdx === -1) throw new Error('ไม่พบบรรทัดหัวตาราง "หมายเลข PEA" ในไฟล์ ZDMR101');
+
+      const hdr = linesCols[hdrIdx];
+      const cSeq = hdr.indexOf('ลำดับ');
+      const cPea = hdr.indexOf('หมายเลข PEA');
+      const cAmp = hdr.indexOf('แอมป์/อัตราส่วน');
+      const cDesc = hdr.indexOf('คำอธิบายรหัสพัสดุ');
+      const cStat = hdr.indexOf('สถานะ');
+      const cBatch = hdr.indexOf('แบทช์สต็อค');
+
+      const out = [];
+      const seen = new Set();
+      for (let i = hdrIdx + 1; i < linesCols.length; i++) {
+        const cols = linesCols[i];
+        if (cols.length <= cDesc) continue;
+        const seq = String(cols[cSeq] || '').replace(/,/g, '');
+        const serial = String(cols[cPea] || '').trim();
+        if (!/^\d+$/.test(seq) || !serial || serial === 'หมายเลข PEA' || seen.has(serial)) continue;
+        seen.add(serial);
+        out.push({
+          serial: serial,
+          desc: String(cols[cDesc] || '').trim(),
+          ampRatio: cAmp !== -1 ? String(cols[cAmp] || '').trim() : '',
+          batch: cBatch !== -1 ? String(cols[cBatch] || '').trim() : '',
+          status: (cStat !== -1 && cols[cStat]) ? String(cols[cStat]).trim() : 'INST'
+        });
+      }
+      return out;
+    }
+
+    async function handleSapFileUpload(event) {
+      const files = Array.from((event.target && event.target.files) || []);
+      event.target.value = '';
+      if (!files.length) return;
+
+      const btn = document.getElementById('btnSapUpload');
+      const out = document.getElementById('sapSyncResult');
+      btn.disabled = true;
+      const origLabel = btn.textContent;
+      const results = [];
+      let hasErr = false;
+
+      try {
+        for (const file of files) {
+          const upper = file.name.toUpperCase();
+          btn.textContent = `กำลังอ่านไฟล์ ${file.name}...`;
+          out.innerHTML = `<span style="color:var(--pri);font-weight:700;">กำลังประมวลผลไฟล์ ${esc(file.name)}...</span>`;
+          const buf = await file.arrayBuffer();
+
+          if (upper.includes('IQ09')) {
+            const rows = parseIq09FromBuffer_(buf);
+            btn.textContent = `กำลังอัปโหลด IQ09 (${rows.length} แถว)...`;
+            const res = await callGasPromise_('importIq09RowsFromWeb', rows, file.name, CURRENT_USER.name);
+            if (!res || !res.ok) throw new Error((res && res.message) || 'ซิงค์ IQ09 ไม่สำเร็จ');
+            results.push(`${file.name}: ${res.count} แถว`);
+          } else if (upper.includes('MB52')) {
+            const rows = parseMb52FromBuffer_(buf);
+            btn.textContent = `กำลังอัปโหลด MB52 (${rows.length} แถว)...`;
+            const res = await callGasPromise_('importMb52RowsFromWeb', rows, file.name, CURRENT_USER.name);
+            if (!res || !res.ok) throw new Error((res && res.message) || 'ซิงค์ MB52 ไม่สำเร็จ');
+            results.push(`${file.name}: ${res.count} แถว`);
+          } else if (upper.includes('ZDMR101')) {
+            const eqType = upper.includes('CT') ? 'CT' : 'METER';
+            const rows = parseZdmr101FromBuffer_(buf);
+            const CHUNK = 4000;
+            let accAdded = 0;
+            for (let start = 0; start < rows.length; start += CHUNK) {
+              const chunk = rows.slice(start, start + CHUNK);
+              const isLast = (start + CHUNK >= rows.length);
+              const done = Math.min(start + chunk.length, rows.length);
+              btn.textContent = `ซิงค์ ZDMR101 (${done}/${rows.length})...`;
+              out.innerHTML = `<span style="color:var(--pri);font-weight:700;">กำลังอัปโหลด ${esc(file.name)}: ${done.toLocaleString()} / ${rows.length.toLocaleString()} แถว...</span>`;
+              const res = await callGasPromise_('importZdmr101ChunkFromWeb', chunk, eqType, file.name, CURRENT_USER.name, isLast, accAdded);
+              if (!res || !res.ok) throw new Error((res && res.message) || 'ซิงค์ ZDMR101 ไม่สำเร็จ');
+              accAdded = res.totalAdded;
+            }
+            results.push(`${file.name}: เพิ่มใหม่ ${accAdded} แถว`);
+          } else {
+            throw new Error(`ไม่รองรับชื่อไฟล์ "${file.name}" (ชื่อไฟล์ต้องมีคำว่า IQ09, MB52 หรือ ZDMR101)`);
+          }
+        }
+      } catch (err) {
+        hasErr = true;
+        results.push(`ผิดพลาด: ${err.message || err}`);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = origLabel;
+      }
+
+      out.innerHTML = `<span style="color:${hasErr ? 'var(--err)' : 'var(--ok)'};font-weight:700;">${esc(results.join(' | '))}</span>`;
+      if (!hasErr) refreshAllData();
+    }
+
     /* ============================================================
        DISPOSAL (07) & A4 PDF PRINT REPORT
        ============================================================ */
@@ -1651,10 +1903,26 @@
        2) ภาพที่บันทึกไว้ / ถ่ายรูป (iOS & Android)
        3) เครื่องสแกน USB & Wireless บนคอมพิวเตอร์
        ============================================================ */
-    let LIVE_QR = null;
+    let CAM_STREAM = null;
+    let CAM_LOOP_TIMER = null;
     let SCAN_TARGET_ID = null;
     let CAMERA_FACING = 'environment';
     let SCAN_LOCKED = false;
+    let BARCODE_DETECTOR = null;
+    let ZXING_READER = null;
+
+    function initDecoders() {
+      if (!BARCODE_DETECTOR && 'BarcodeDetector' in window) {
+        try {
+          BARCODE_DETECTOR = new BarcodeDetector({
+            formats: ['qr_code', 'code_128', 'code_39', 'ean_13', 'ean_8', 'itf', 'codabar', 'upc_a']
+          });
+        } catch (e) {}
+      }
+      if (!ZXING_READER && window.ZXing && window.ZXing.BrowserMultiFormatReader) {
+        try { ZXING_READER = new window.ZXing.BrowserMultiFormatReader(); } catch (e) {}
+      }
+    }
 
     async function openScanner(targetId, title) {
       SCAN_TARGET_ID = targetId;
@@ -1671,75 +1939,119 @@
 
     async function startLiveCamera() {
       const st = document.getElementById('scannerStatus');
+      const video = document.getElementById('liveCamVideo');
       st.style.color = '#4b5563';
       st.textContent = 'กำลังเปิดกล้องสด...';
       await stopLiveCamera();
-
-      if (typeof Html5Qrcode === 'undefined') {
-        st.style.color = '#dc2626';
-        st.textContent = 'โหลดตัวอ่านกล้องไม่สำเร็จ (เช็กอินเทอร์เน็ตแล้วรีเฟรชหน้าเว็บ) หรือใช้ปุ่มเลือกรูปด้านล่างแทน';
-        return;
-      }
+      initDecoders();
 
       if (!window.isSecureContext || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
         st.style.color = '#dc2626';
-        st.textContent = 'เบราว์เซอร์นี้ไม่รองรับกล้องสด (ต้องเปิดผ่านลิงก์ https:// บน Safari หรือ Chrome โดยตรง ไม่ใช่ในแอป LINE)';
+        st.textContent = 'เบราว์เซอร์นี้ไม่รองรับกล้องสด (ต้องเปิดลิงก์ https:// บน Safari หรือ Chrome โดยตรง ไม่ใช่ในแอป LINE)';
         return;
       }
 
-      const formats = typeof Html5QrcodeSupportedFormats !== 'undefined' ? [
-        Html5QrcodeSupportedFormats.QR_CODE,
-        Html5QrcodeSupportedFormats.CODE_128,
-        Html5QrcodeSupportedFormats.CODE_39,
-        Html5QrcodeSupportedFormats.EAN_13,
-        Html5QrcodeSupportedFormats.EAN_8,
-        Html5QrcodeSupportedFormats.ITF
-      ] : undefined;
-
-      const scanCfg = {
-        fps: 10,
-        qrbox: (w, h) => {
-          const side = Math.max(160, Math.floor(Math.min(w, h) * 0.78));
-          return { width: side, height: Math.floor(side * 0.72) };
-        }
-      };
-
       try {
-        LIVE_QR = new Html5Qrcode('scannerReader', { formatsToSupport: formats, verbose: false });
+        // ขอเปิดกล้องตรงผ่าน getUserMedia (แก้จอดำบน iOS Safari และ Android)
         try {
-          await LIVE_QR.start(
-            { facingMode: CAMERA_FACING },
-            scanCfg,
-            (decodedText) => finishScannerResult(decodedText),
-            () => {}
-          );
-        } catch (firstErr) {
-          // Fallback: ดึงรายการกล้องจริงแล้วเลือกกล้องหลัง (แก้ปัญหา iOS/Android บางรุ่น)
-          const cams = await Html5Qrcode.getCameras();
-          if (!cams || !cams.length) throw firstErr;
-          const backCam = cams.find(c => /back|rear|environment/i.test(c.label || '')) || cams[cams.length - 1];
-          const chosen = CAMERA_FACING === 'user' ? cams[0] : backCam;
-          await LIVE_QR.start(
-            chosen.id,
-            scanCfg,
-            (decodedText) => finishScannerResult(decodedText),
-            () => {}
-          );
+          CAM_STREAM = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: CAMERA_FACING }, width: { ideal: 1280 }, height: { ideal: 720 } },
+            audio: false
+          });
+        } catch (e1) {
+          CAM_STREAM = await navigator.mediaDevices.getUserMedia({ video: true, audio: false });
         }
+
+        video.setAttribute('autoplay', '');
+        video.setAttribute('muted', '');
+        video.setAttribute('playsinline', '');
+        video.setAttribute('webkit-playsinline', '');
+        video.muted = true;
+        video.srcObject = CAM_STREAM;
+
+        await new Promise((resolve) => {
+          if (video.readyState >= 2) return resolve();
+          video.onloadedmetadata = () => resolve();
+          setTimeout(resolve, 1500);
+        });
+        await video.play();
+
         st.style.color = '#059669';
-        st.textContent = 'กล้องสดพร้อมใช้งาน — ส่อง QR หรือบาร์โค้ดได้เลย';
+        st.textContent = 'กล้องสดพร้อมใช้งาน — ส่อง QR หรือบาร์โค้ดให้อยู่ในกรอบสีเขียว';
+
+        // วนอ่านเฟรมจาก <video> ทุก 180ms ด้วย 3 ตัวถอดรหัส (BarcodeDetector -> jsQR -> ZXing)
+        const offCanvas = document.createElement('canvas');
+        const offCtx = offCanvas.getContext('2d', { willReadFrequently: true });
+        let busy = false;
+
+        CAM_LOOP_TIMER = setInterval(async () => {
+          if (busy || SCAN_LOCKED || !CAM_STREAM || video.readyState < 2 || !video.videoWidth) return;
+          busy = true;
+          try {
+            // 1) Native BarcodeDetector (เร็วสุดบน Android Chrome / Safari รุ่นใหม่)
+            if (BARCODE_DETECTOR) {
+              try {
+                const res = await BARCODE_DETECTOR.detect(video);
+                if (res && res.length && res[0].rawValue) {
+                  finishScannerResult(res[0].rawValue);
+                  return;
+                }
+              } catch (e) {}
+            }
+
+            // วาดเฟรมลง Canvas ที่ขนาดเหมาะสม (~640px) เพื่ออ่านด้วย jsQR และ ZXing
+            const scale = Math.min(1, 640 / Math.max(video.videoWidth, video.videoHeight));
+            const w = Math.max(1, Math.round(video.videoWidth * scale));
+            const h = Math.max(1, Math.round(video.videoHeight * scale));
+            if (offCanvas.width !== w || offCanvas.height !== h) {
+              offCanvas.width = w; offCanvas.height = h;
+            }
+            offCtx.drawImage(video, 0, 0, w, h);
+
+            // 2) jsQR (อ่าน QR Code ได้ 100% บน iOS Safari ทุกรุ่น)
+            if (typeof window.jsQR === 'function') {
+              const imgData = offCtx.getImageData(0, 0, w, h);
+              const qr = window.jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+              if (qr && qr.data) {
+                finishScannerResult(qr.data);
+                return;
+              }
+            }
+
+            // 3) ZXing (อ่านบาร์โค้ด 1D เช่น CODE_128 / CODE_39 บน iOS Safari)
+            if (window.ZXing && window.ZXing.HTMLCanvasElementLuminanceSource) {
+              try {
+                const lum = new window.ZXing.HTMLCanvasElementLuminanceSource(offCanvas);
+                const bin = new window.ZXing.BinaryBitmap(new window.ZXing.HybridBinarizer(lum));
+                if (!window._zxMultiReader) window._zxMultiReader = new window.ZXing.MultiFormatReader();
+                const zRes = window._zxMultiReader.decode(bin);
+                if (zRes && zRes.getText()) {
+                  finishScannerResult(zRes.getText());
+                  return;
+                }
+              } catch (e) {}
+            }
+          } finally {
+            busy = false;
+          }
+        }, 180);
       } catch (err) {
-        const msg = (err && (err.message || err.name)) ? String(err.message || err.name) : String(err || '');
+        const msg = (err && (err.name || err.message)) ? String(err.name + ': ' + (err.message || '')) : String(err || '');
         st.style.color = '#dc2626';
-        st.textContent = 'เปิดกล้องสดไม่ได้ (' + msg + ') — กดปุ่มเลือกรูป/ถ่ายรูปด้านล่าง หรือยิงเครื่องสแกน USB/Wireless ได้ทันที';
+        st.textContent = 'เปิดกล้องสดไม่ได้ (' + msg + ') — ใช้ปุ่มเลือกรูป/ถ่ายรูปด้านล่าง หรือเครื่องสแกน USB/Wireless แทนได้ทันที';
       }
     }
 
     async function stopLiveCamera() {
-      if (LIVE_QR) {
-        try { await LIVE_QR.stop(); } catch (e) {}
-        try { LIVE_QR.clear(); } catch (e) {}
-        LIVE_QR = null;
+      if (CAM_LOOP_TIMER) { clearInterval(CAM_LOOP_TIMER); CAM_LOOP_TIMER = null; }
+      if (CAM_STREAM) {
+        try { CAM_STREAM.getTracks().forEach(t => t.stop()); } catch (e) {}
+        CAM_STREAM = null;
+      }
+      const video = document.getElementById('liveCamVideo');
+      if (video) {
+        try { video.pause(); } catch (e) {}
+        video.srcObject = null;
       }
     }
 
