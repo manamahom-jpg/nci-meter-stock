@@ -603,6 +603,67 @@
 
       <!-- ========== TAB 6: DISPOSAL (07) (STAFF ONLY) ========== -->
       <section id="tab-disposal" class="tab-pane hidden">
+        <!-- เพิ่มมิเตอร์เข้ารายการรอจำหน่าย (เครื่องเดียว / หลายเครื่อง) -->
+        <div class="card">
+          <div class="card-title">
+            <span>เพิ่มมิเตอร์เข้ารายการรอจำหน่าย (เครื่องเดียว / หลายเครื่อง)</span>
+            <span style="font-size:12px;color:var(--ok);font-weight:600;">รองรับสแกน QR / บาร์โค้ดรัว, พิมพ์หลายเลข หรือช่วงเลข</span>
+          </div>
+
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>สแกนหรือพิมพ์เลขที่ผลิตภัณฑ์ (ทีละเครื่อง / ยิงบาร์โค้ดรัว)</label>
+              <div class="input-with-scan">
+                <input id="dispAddScanInput" type="text" placeholder="ยิงบาร์โค้ดหรือพิมพ์แล้วกด Enter..." />
+                <button type="button" class="btn btn-primary" onclick="openScanner('dispAddScanInput', 'สแกนเพิ่มมิเตอร์รอจำหน่าย')">สแกน QR</button>
+                <button type="button" class="btn btn-ok" onclick="addDispAddScan()">เพิ่ม</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>เพิ่มแบบช่วงเลข (เช่น 690000001 ถึง 690000020)</label>
+              <div class="flex-row" style="gap:6px;">
+                <input id="dispAddRangeStart" type="text" placeholder="เลขเริ่มต้น" style="flex:1;" />
+                <input id="dispAddRangeEnd" type="text" placeholder="เลขสิ้นสุด" style="flex:1;" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="generateDispAddRange()">สร้างช่วงเลข</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>พิมพ์หรือวางหลายเครื่องพร้อมกัน (คั่นด้วยการขึ้นบรรทัดใหม่, เว้นวรรค หรือจุลภาค)</label>
+              <div class="flex-row" style="align-items:flex-start;gap:6px;">
+                <textarea id="dispAddBulkText" rows="2" placeholder="เช่น&#10;690000001&#10;690000002&#10;690000003" style="flex:1;padding:8px 10px;border:1px solid var(--border);border-radius:8px;font-family:inherit;font-size:13.5px;"></textarea>
+                <button type="button" class="btn btn-primary" onclick="addDispBulkText()">เพิ่มทั้งหมด</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>รหัสพัสดุสำรอง (กรณีเลขยังไม่มีในคลัง/ZDMR101) & หมายเหตุ</label>
+              <select id="dispAddMaterialSelect" class="mb-1"></select>
+              <input id="dispAddNote" type="text" placeholder="หมายเหตุ (ถ้ามี) เช่น มิเตอร์ชำรุดรอตั้งเรื่องจำหน่าย" />
+            </div>
+          </div>
+
+          <div id="dispAddQueueWrap" class="hidden" style="margin-top:8px;border-top:1px dashed var(--border);padding-top:10px;">
+            <div class="flex-row mb-2" style="justify-content:space-between;flex-wrap:wrap;gap:8px;">
+              <strong style="font-size:13.5px;">รายการเตรียมเพิ่มเข้ารอจำหน่าย (<span id="dispAddCount">0</span> เครื่อง)</strong>
+              <div class="flex-row" style="gap:6px;">
+                <button type="button" class="btn btn-light btn-sm" onclick="clearDispAddList()">ล้างรายการ</button>
+                <button id="btnSubmitDispAdd" type="button" class="btn btn-warn" onclick="submitAddMetersToDisposal()">บันทึกเข้ารายการรอจำหน่ายทั้งหมด</button>
+              </div>
+            </div>
+            <div id="dispAddStatusMsg" style="font-size:13px;margin-bottom:8px;"></div>
+            <div class="table-wrap" style="max-height:240px;">
+              <table>
+                <thead>
+                  <tr><th>ลำดับ</th><th>เลขที่ผลิตภัณฑ์</th><th>สถานะในระบบ</th><th>รหัสพัสดุ / คำอธิบาย</th><th>ลบ</th></tr>
+                </thead>
+                <tbody id="dispAddBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
         <div class="card">
           <div class="card-title">
             <span>รายการมิเตอร์รอจำหน่าย (ประเภทสต็อค 07)</span>
@@ -715,9 +776,9 @@
     let CHARTS = {};
 
     const JOB_TYPES = {
-      'ขอเบิก': ['ติดตั้ง', 'ติดตั้ง EV', 'Soler', 'เปลี่ยนประเภท', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.ชำรุด', 'สป.E'],
-      'คืนคลัง': ['เปลี่ยนประเภท', 'Soler', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.E', 'ค้างชำระ'],
-      'รับเข้าชำรุด': ['จอไม่แสดงค่า', 'ไม่หมุน', 'หมุนติดขัด', 'ตราข้างขาด', 'ไหม้ทั้งเครื่อง', 'ขดลวดกระแสชำรุด', 'ชุดแรงดัน,กระแสขาด', 'ซอฟแวร์ชำรุด', 'เวลา-วันที่ไม่ตรง', 'อายุเกิน 10 ปี']
+      'ขอเบิก': ['ติดตั้ง', 'ติดตั้ง EV', 'Soler', 'เปลี่ยนประเภท', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.ชำรุด', 'สป.E', 'ไฟเกษตร', 'ไฟชั่วคราว', 'เมนชายคา'],
+      'คืนคลัง': ['เปลี่ยนประเภท', 'Soler', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.E', 'ค้างชำระ', 'ไฟเกษตร', 'ไฟชั่วคราว', 'เมนชายคา'],
+      'รับเข้าชำรุด': ['จอไม่แสดงค่า', 'ไม่หมุน', 'หมุนติดขัด', 'ตราข้างขาด', 'ไหม้ทั้งเครื่อง', 'ขดลวดกระแสชำรุด', 'ชุดแรงดัน,กระแสขาด', 'ซอฟแวร์ชำรุด', 'เวลา-วันที่ไม่ตรง', 'อายุเกิน 10 ปี', 'ซ็อตเทอร์มินอล', 'หมุนเอง', 'แรงดันเกิน(ฟ้าลง)']
     };
 
     const TH_TO_EN = {
@@ -1139,9 +1200,17 @@
       (APP_DATA.meters || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
       (APP_DATA.mb52 || []).forEach(m => { if (m.material && !matMap[m.material]) matMap[m.material] = m.desc; });
       const keys = Object.keys(matMap).sort();
-      sel.innerHTML = '<option value="">-- เลือกรหัสพัสดุ 1-06- --</option>' +
+      const optsHtml = '<option value="">-- เลือกรหัสพัสดุ 1-06- --</option>' +
         keys.map(k => `<option value="${esc(k)}" data-desc="${esc(matMap[k])}">${esc(k)} — ${esc(matMap[k])}</option>`).join('');
+      sel.innerHTML = optsHtml;
       if (prev) sel.value = prev;
+      const dispSel = document.getElementById('dispAddMaterialSelect');
+      if (dispSel) {
+        const dPrev = dispSel.value;
+        dispSel.innerHTML = '<option value="">-- อัตโนมัติ (ดึงจากคลัง/ZDMR101) หรือเลือกรหัสพัสดุสำรอง --</option>' +
+          keys.map(k => `<option value="${esc(k)}" data-desc="${esc(matMap[k])}">${esc(k)} — ${esc(matMap[k])}</option>`).join('');
+        if (dPrev) dispSel.value = dPrev;
+      }
     }
 
     function onRcvMatChange() {
@@ -1755,6 +1824,171 @@
     /* ============================================================
        DISPOSAL (07) & A4 PDF PRINT REPORT
        ============================================================ */
+    let DISP_ADD_LIST = [];
+
+    function addDispAddScan(overrideCode) {
+      const inp = document.getElementById('dispAddScanInput');
+      const code = normalizeBarcode(overrideCode !== undefined ? overrideCode : inp.value);
+      if (!code) return;
+      if (DISP_ADD_LIST.includes(code)) {
+        playBeep('warn');
+        showToast('เลขซ้ำในรายการเตรียมเพิ่มแล้ว: ' + code);
+        inp.value = ''; inp.focus();
+        return;
+      }
+      DISP_ADD_LIST.push(code);
+      playBeep('ok');
+      inp.value = '';
+      renderDispAddList();
+      inp.focus();
+    }
+
+    function addDispBulkText() {
+      const ta = document.getElementById('dispAddBulkText');
+      const raw = (ta.value || '').trim();
+      if (!raw) { showToast('กรุณาพิมพ์หรือวางเลขที่ผลิตภัณฑ์อย่างน้อย 1 เครื่อง'); return; }
+      const tokens = raw.split(/[\r\n,;\s]+/).map(s => normalizeBarcode(s)).filter(Boolean);
+      let added = 0;
+      tokens.forEach(code => {
+        if (!DISP_ADD_LIST.includes(code)) {
+          DISP_ADD_LIST.push(code);
+          added++;
+        }
+      });
+      ta.value = '';
+      if (added) {
+        playBeep('ok');
+        showToast(`เพิ่มเข้าลิสต์ ${added} เครื่องเรียบร้อย`);
+      } else {
+        showToast('เลขที่ระบุทั้งหมดมีอยู่ในลิสต์แล้ว');
+      }
+      renderDispAddList();
+    }
+
+    function generateDispAddRange() {
+      const sRaw = normalizeBarcode(document.getElementById('dispAddRangeStart').value);
+      const eRaw = normalizeBarcode(document.getElementById('dispAddRangeEnd').value);
+      if (!sRaw || !eRaw) { showToast('กรุณากรอกเลขเริ่มต้นและเลขสิ้นสุด'); return; }
+      const m1 = sRaw.match(/^(.*?)(\d+)$/);
+      const m2 = eRaw.match(/^(.*?)(\d+)$/);
+      if (!m1 || !m2 || m1[1] !== m2[1]) {
+        showToast('รูปแบบเลขเริ่มต้นและเลขสิ้นสุดต้องมีคำนำหน้าเหมือนกันและลงท้ายด้วยตัวเลข');
+        return;
+      }
+      const prefix = m1[1];
+      const padLen = Math.max(m1[2].length, m2[2].length);
+      const startNum = parseInt(m1[2], 10);
+      const endNum = parseInt(m2[2], 10);
+      if (endNum < startNum) { showToast('เลขสิ้นสุดต้องมากกว่าหรือเท่ากับเลขเริ่มต้น'); return; }
+      const count = endNum - startNum + 1;
+      if (count > 2000) { showToast('จำกัดไม่เกิน 2,000 เครื่องต่อครั้ง'); return; }
+
+      let added = 0;
+      for (let n = startNum; n <= endNum; n++) {
+        const code = prefix + String(n).padStart(padLen, '0');
+        if (!DISP_ADD_LIST.includes(code)) {
+          DISP_ADD_LIST.push(code);
+          added++;
+        }
+      }
+      document.getElementById('dispAddRangeStart').value = '';
+      document.getElementById('dispAddRangeEnd').value = '';
+      playBeep('ok');
+      showToast(`สร้างรายการเพิ่ม ${added} เครื่อง`);
+      renderDispAddList();
+    }
+
+    function removeDispAddItem(idx) {
+      DISP_ADD_LIST.splice(idx, 1);
+      renderDispAddList();
+    }
+
+    function clearDispAddList() {
+      DISP_ADD_LIST = [];
+      const st = document.getElementById('dispAddStatusMsg');
+      if (st) st.textContent = '';
+      renderDispAddList();
+    }
+
+    function renderDispAddList() {
+      const wrap = document.getElementById('dispAddQueueWrap');
+      const countEl = document.getElementById('dispAddCount');
+      const body = document.getElementById('dispAddBody');
+      countEl.textContent = DISP_ADD_LIST.length;
+      wrap.classList.toggle('hidden', DISP_ADD_LIST.length === 0);
+      if (!DISP_ADD_LIST.length) { body.innerHTML = ''; return; }
+
+      const meterMap = {};
+      (APP_DATA.meters || []).forEach(m => { meterMap[m.serial] = m; });
+
+      body.innerHTML = DISP_ADD_LIST.map((serial, idx) => {
+        const m = meterMap[serial];
+        let badge = '<span class="badge b-warn">ไม่อยู่ในคลัง (จะค้นใน ZDMR101 / ใช้รหัสสำรอง)</span>';
+        let info = '-';
+        if (m) {
+          badge = m.status === 'รอจำหน่าย'
+            ? '<span class="badge b-info">อยู่ในรอจำหน่ายแล้ว</span>'
+            : `<span class="badge b-ok">พบในคลัง (${esc(m.status)}) → เปลี่ยนเป็น 07</span>`;
+          info = `${esc(m.material)} ${esc(m.desc)}`;
+        }
+        return `
+          <tr>
+            <td>${idx + 1}</td>
+            <td><strong>${esc(serial)}</strong></td>
+            <td>${badge}</td>
+            <td>${info}</td>
+            <td><button type="button" class="btn btn-light btn-sm" onclick="removeDispAddItem(${idx})">ลบ</button></td>
+          </tr>`;
+      }).join('');
+    }
+
+    function submitAddMetersToDisposal() {
+      if (!DISP_ADD_LIST.length) { showToast('ยังไม่มีรายการมิเตอร์ที่จะเพิ่ม'); return; }
+      const sel = document.getElementById('dispAddMaterialSelect');
+      const opt = sel && sel.selectedIndex > 0 ? sel.options[sel.selectedIndex] : null;
+      const material = opt ? opt.value : '';
+      const desc = (opt && opt.dataset.desc) ? opt.dataset.desc : '';
+      const note = (document.getElementById('dispAddNote').value || '').trim();
+
+      const btn = document.getElementById('btnSubmitDispAdd');
+      const st = document.getElementById('dispAddStatusMsg');
+      btn.disabled = true;
+      btn.textContent = 'กำลังบันทึกเข้ารายการรอจำหน่าย...';
+      if (st) st.textContent = '';
+
+      const submittedSerials = DISP_ADD_LIST.slice();
+      google.script.run
+        .withSuccessHandler(res => {
+          btn.disabled = false;
+          btn.textContent = 'บันทึกเข้ารายการรอจำหน่ายทั้งหมด';
+          if (!res || !res.ok) {
+            const msg = (res && res.message) || 'บันทึกไม่สำเร็จ';
+            if (st) st.innerHTML = `<span style="color:var(--err);font-weight:700;">${esc(msg)}</span>`;
+            showToast(msg);
+            return;
+          }
+          const skippedSet = new Set(res.skipped || []);
+          submittedSerials.forEach(s => { if (!skippedSet.has(s)) SELECTED_DISPOSAL.add(s); });
+          DISP_ADD_LIST = (res.skipped || []).slice();
+          renderDispAddList();
+          showToast(res.message);
+          if (res.skipped && res.skipped.length && st) {
+            st.innerHTML = `<span style="color:var(--warn);font-weight:700;">${esc(res.message)}</span>`;
+          }
+          refreshAllData();
+        })
+        .withFailureHandler(err => {
+          btn.disabled = false;
+          btn.textContent = 'บันทึกเข้ารายการรอจำหน่ายทั้งหมด';
+          showToast(err.message);
+        })
+        .addMetersToDisposalQueue({
+          serials: submittedSerials,
+          material, desc, note,
+          userName: CURRENT_USER.name
+        });
+    }
+
     function renderDisposalTable() {
       const q = (document.getElementById('dispFilter').value || '').trim().toLowerCase();
       const list = (APP_DATA.meters || []).filter(m => {
@@ -2071,6 +2305,8 @@
         addSerialScan(clean);
       } else if (SCAN_TARGET_ID === 'rcvScanInput') {
         addReceiveScan(clean);
+      } else if (SCAN_TARGET_ID === 'dispAddScanInput') {
+        addDispAddScan(clean);
       } else if (SCAN_TARGET_ID) {
         const el = document.getElementById(SCAN_TARGET_ID);
         if (el) {
@@ -2198,6 +2434,11 @@
         if (el.id === 'rcvScanInput') {
           e.preventDefault();
           addReceiveScan();
+          return;
+        }
+        if (el.id === 'dispAddScanInput') {
+          e.preventDefault();
+          addDispAddScan();
           return;
         }
         if (el.id === 'txSerial') {
