@@ -1232,6 +1232,7 @@
     function renderAll() {
       LATEST_TX_MAP = buildLatestTxMap();
       SERVER_HIST_ROWS = null;
+      DAMAGED_TX_FETCHED = false;
       renderKpiAndDashboard();
       renderSafetyStockTable(true);
       populateReceiveMaterials();
@@ -1285,7 +1286,7 @@
       document.getElementById('kpiDisposal').textContent = disposal.toLocaleString();
       document.getElementById('badgeDisposal').textContent = disposal.toLocaleString();
 
-      const pendingTxCount = (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ').length;
+      const pendingTxCount = (APP_DATA.pendingTransactions || (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ')).length;
       document.getElementById('badgeQueue').textContent = pendingTxCount;
 
       if (CURRENT_USER.role !== 'เจ้าหน้าที่คลัง') return;
@@ -1361,18 +1362,54 @@
     }
 
 
+    let DAMAGED_TX_CACHE = {};
+    let DAMAGED_TX_FETCHING = false;
+    let DAMAGED_TX_FETCHED = false;
+
+    function fetchMissingDamagedTxFromServer() {
+      if (DAMAGED_TX_FETCHING || DAMAGED_TX_FETCHED) return;
+      DAMAGED_TX_FETCHING = true;
+      google.script.run
+        .withSuccessHandler(res => {
+          DAMAGED_TX_FETCHING = false;
+          DAMAGED_TX_FETCHED = true;
+          const rows = (res && res.rows) ? res.rows : [];
+          rows.forEach(t => {
+            if (t.serial && !DAMAGED_TX_CACHE[t.serial]) {
+              DAMAGED_TX_CACHE[t.serial] = t;
+              if (!LATEST_TX_MAP[t.serial]) LATEST_TX_MAP[t.serial] = t;
+            }
+          });
+          renderDamagedTable();
+          renderSearchTable();
+        })
+        .withFailureHandler(() => {
+          DAMAGED_TX_FETCHING = false;
+          DAMAGED_TX_FETCHED = true;
+        })
+        .searchTransactionsServer({ txType: 'รับเข้าชำรุด' });
+    }
+
     function getFilteredDamagedItems() {
       const q = normalizeBarcode((document.getElementById('damagedQuery') || {}).value || '').toLowerCase();
       const symFilter = (document.getElementById('damagedSymptomFilter') || {}).value || '';
       const matFilter = (document.getElementById('damagedMatFilter') || {}).value || '';
       const latestTxMap = LATEST_TX_MAP || {};
+      const serverDmgMap = APP_DATA.latestDamagedTxBySerial || {};
 
+      let missingAny = false;
       const allDamaged = (APP_DATA.meters || [])
         .filter(m => m.status === 'ชำรุด')
         .map(m => {
-          const tx = latestTxMap[m.serial];
+          const tx = serverDmgMap[m.serial] || DAMAGED_TX_CACHE[m.serial] || latestTxMap[m.serial];
+          if (!tx || !tx.jobType) missingAny = true;
           const parsed = tx ? parseTxNoteAndUnit(tx.note) : { cleanNote: '', unit: '' };
-          const symptom = (tx && tx.jobType) ? tx.jobType : 'ไม่ระบุอาการ';
+          const symptom = (tx && tx.jobType) ? tx.jobType : (DAMAGED_TX_FETCHING ? 'กำลังโหลดอาการ...' : 'ไม่ระบุอาการ');
+          const rawRef = tx ? String(tx.sapRef || '').trim() : '';
+          const sapRef = (rawRef && rawRef !== '-') ? rawRef : '';
+          const reqBy = tx ? String(tx.requester || '').trim() : '';
+          const appBy = tx ? String(tx.approver || '').trim() : '';
+          const txBy = reqBy ? (appBy && appBy !== reqBy ? `${reqBy} (บันทึก: ${appBy})` : reqBy) : '-';
           return {
             ...m,
             _tx: tx,
@@ -1380,10 +1417,14 @@
             cleanNote: parsed.cleanNote,
             unit: parsed.unit,
             txTime: tx ? (tx.timestamp || '-') : '-',
-            txBy: tx ? (tx.requester || '-') : '-',
-            sapRef: tx ? (tx.sapRef || '') : ''
+            txBy,
+            sapRef
           };
         });
+
+      if (missingAny && !DAMAGED_TX_FETCHED && !DAMAGED_TX_FETCHING) {
+        fetchMissingDamagedTxFromServer();
+      }
 
       const filtered = allDamaged.filter(item => {
         if (symFilter && item.symptom !== symFilter) return false;
@@ -2155,7 +2196,8 @@
       const raw = String(note || '').trim();
       if (!raw) return { unit: '', cleanNote: '' };
       const m = raw.match(/(?:หน่วยตอนเบิก\/จ่าย|หน่วยที่รับคืน)\s*:\s*([^|\[\]]+)/);
-      const unit = m ? m[1].trim() : '';
+      let unit = m ? m[1].trim() : '';
+      if (unit === '-') unit = '';
       const cleanNote = raw
         .replace(/\s*\|?\s*(?:หน่วยตอนเบิก\/จ่าย|หน่วยที่รับคืน)\s*:\s*[^|\[\]]+/g, '')
         .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
@@ -2165,7 +2207,12 @@
 
     function buildLatestTxMap() {
       const map = {};
-      // APP_DATA.transactions เรียงจากล่าสุดไปเก่าสุดอยู่แล้ว
+      // ใช้ข้อมูลล่าสุดครบทุกแถวจากเซิร์ฟเวอร์ก่อน (ครอบคลุมประวัติเก่าเกิน 500 รายการ)
+      const serverMap = APP_DATA.latestTxBySerial || {};
+      Object.keys(serverMap).forEach(ser => {
+        if (ser && serverMap[ser]) map[ser] = serverMap[ser];
+      });
+      // เสริมด้วย APP_DATA.transactions (เรียงจากล่าสุดไปเก่าสุด)
       (APP_DATA.transactions || []).forEach(t => {
         if (t.serial && !map[t.serial]) map[t.serial] = t;
       });
@@ -2621,7 +2668,7 @@
        ISSUE QUEUE (STAFF ONLY)
        ============================================================ */
     function renderQueueTable() {
-      const pending = (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ');
+      const pending = APP_DATA.pendingTransactions || (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ');
       if (!pending.length) {
         document.getElementById('queueBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ไม่มีรายการรอจ่าย</td></tr>';
         return;
@@ -3247,7 +3294,7 @@
         return (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q);
       });
 
-      document.getElementById('disposalBody').innerHTML = list.map(m => `
+      document.getElementById('disposalBody').innerHTML = list.length ? list.map(m => `
         <tr>
           <td><input type="checkbox" ${SELECTED_DISPOSAL.has(m.serial) ? 'checked' : ''} onchange="toggleDisposalItem('${esc(m.serial)}', this.checked)" /></td>
           <td><strong>${esc(m.serial)}</strong></td>
@@ -3255,7 +3302,7 @@
           <td>${esc(m.desc)}</td>
           <td>${esc(m.stockType)}</td>
           <td>${esc(m.batch)}</td>
-        </tr>`).join('');
+        </tr>`).join('') : '<tr><td colspan="6" style="text-align:center;color:var(--muted);padding:16px;">ไม่มีรายการมิเตอร์รอจำหน่ายตามเงื่อนไข</td></tr>';
       document.getElementById('dispSelectedCount').textContent = SELECTED_DISPOSAL.size;
     }
 
