@@ -437,9 +437,23 @@
             <h4>ภาพรวมสถานะ Safety Stock มิเตอร์ / CT / VT (58 รายการ)</h4>
             <div class="chart-canvas-wrap"><canvas id="chartSafetyStatus"></canvas></div>
           </div>
-          <div class="chart-box" style="height:320px;">
-            <h4>Top 10 พัสดุที่ควรเบิกเติมด่วน (คงเหลือ vs Safety Stock)</h4>
-            <div class="chart-canvas-wrap"><canvas id="chartSafetyTopRisk"></canvas></div>
+          <div class="chart-box" style="height:340px;display:flex;flex-direction:column;">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-bottom:6px;">
+              <h4 id="dashSafetyRiskTitle" style="margin:0;">พัสดุที่ควรเบิกเติมด่วน (คงเหลือ vs Safety Stock)</h4>
+              <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;">
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:#dc2626;display:inline-block;"></span>คงเหลือ</span>
+                <span style="display:inline-flex;align-items:center;gap:4px;"><span style="width:10px;height:10px;border-radius:2px;background:rgba(116,4,95,0.35);border:1px solid #74045f;display:inline-block;"></span>Safety Stock</span>
+                <select id="dashRiskScope" onchange="renderDashboardSafetyRiskChart_()" style="padding:3px 7px;border:1px solid #cbd5e1;border-radius:6px;font-size:11.5px;background:#fff;">
+                  <option value="alert" selected>ควรเบิกเติมด่วน</option>
+                  <option value="all">ทั้งหมด (58 รายการ)</option>
+                </select>
+              </div>
+            </div>
+            <div class="chart-canvas-wrap" style="flex:1;overflow-y:auto;overflow-x:hidden;padding-right:4px;">
+              <div id="chartSafetyTopRiskInner" style="position:relative;min-height:240px;width:100%;">
+                <canvas id="chartSafetyTopRisk"></canvas>
+              </div>
+            </div>
           </div>
         </div>
 
@@ -2478,19 +2492,42 @@
         ['#dc2626', '#d97706', '#059669']
       );
 
-      // 2) กราฟแท่งแนวนอน: Top 10 รายการที่ควรเบิกเติมด่วน (เรียงตามจำนวนที่ขาดมากที่สุดในกลุ่มแจ้งเตือน)
-      const riskItems = (allRows || [])
-        .filter(r => r.isAlert && r.suggestedQty > 0)
-        .sort((a, b) => (b.suggestedQty - a.suggestedQty) || (a.pct - b.pct))
-        .slice(0, 10);
+      // 2) กราฟแท่งแนวนอนแบบเลื่อนดูได้ทุกพัสดุ (เก็บ allRows ไว้สลับโหมดได้ทันที)
+      window._LAST_SAFETY_DASH_ROWS = allRows || [];
+      renderDashboardSafetyRiskChart_(window._LAST_SAFETY_DASH_ROWS);
+    }
+
+    function renderDashboardSafetyRiskChart_(rowsInput) {
+      const allRows = rowsInput || window._LAST_SAFETY_DASH_ROWS || computeSafetyStockRows();
+      const scopeEl = document.getElementById('dashRiskScope');
+      const scope = scopeEl ? scopeEl.value : 'alert';
+
+      let riskItems = [];
+      if (scope === 'all') {
+        riskItems = [...allRows].sort((a, b) => (b.suggestedQty - a.suggestedQty) || (a.pct - b.pct) || a.codeLabel.localeCompare(b.codeLabel));
+      } else {
+        riskItems = allRows
+          .filter(r => r.isAlert)
+          .sort((a, b) => (b.suggestedQty - a.suggestedQty) || (a.pct - b.pct) || a.codeLabel.localeCompare(b.codeLabel));
+      }
+
+      const titleEl = document.getElementById('dashSafetyRiskTitle');
+      if (titleEl) {
+        titleEl.textContent = 'พัสดุที่ควรเบิกเติมด่วน (คงเหลือ vs Safety Stock)';
+      }
 
       if (CHARTS['chartSafetyTopRisk']) CHARTS['chartSafetyTopRisk'].destroy();
       const ctx = document.getElementById('chartSafetyTopRisk');
+      const inner = document.getElementById('chartSafetyTopRiskInner');
       if (!ctx) return;
+      if (inner) {
+        inner.style.height = Math.max(240, riskItems.length * 34) + 'px';
+      }
 
-      const labels = riskItems.map(r => r.codes[0] + (r.codes.length > 1 ? '+' : ''));
+      const labels = riskItems.map(r => r.codeLabel);
       const curVals = riskItems.map(r => r.currentQty);
       const ssVals = riskItems.map(r => r.safetyStock);
+      const curColors = riskItems.map(r => r.pct < 50 ? '#dc2626' : (r.isAlert ? '#d97706' : '#059669'));
 
       CHARTS['chartSafetyTopRisk'] = new Chart(ctx, {
         type: 'bar',
@@ -2500,7 +2537,7 @@
             {
               label: 'คงเหลือปัจจุบัน',
               data: curVals,
-              backgroundColor: '#dc2626',
+              backgroundColor: curColors,
               borderRadius: 4
             },
             {
@@ -2518,7 +2555,7 @@
           responsive: true,
           maintainAspectRatio: false,
           plugins: {
-            legend: { position: 'bottom' },
+            legend: { display: false },
             tooltip: {
               callbacks: {
                 title: (items) => {
@@ -2535,7 +2572,8 @@
             }
           },
           scales: {
-            x: { beginAtZero: true }
+            x: { beginAtZero: true },
+            y: { ticks: { autoSkip: false, font: { size: 11 } } }
           }
         }
       });
