@@ -899,23 +899,38 @@
           </div>
 
           <div class="form-grid mb-2">
+            <div class="field" style="grid-column:1 / -1;">
+              <label>เลือกประเภทพัสดุที่จะตรวจนับ (เฉพาะมิเตอร์และ CT/VT)</label>
+              <select id="stMaterialFilter" onchange="renderSerialStocktakeTable()">
+                <option value="">-- นับทุกประเภทพัสดุ (ทั้งหมด) --</option>
+              </select>
+            </div>
             <div class="field">
-              <label>ยิงบาร์โค้ด / กรอกเลขที่ผลิตภัณฑ์ (กด Enter เพื่อเพิ่มทันที)</label>
+              <label>ยิงบาร์โค้ด / พิมพ์เลขมิเตอร์ หรือช่วงเลข (เช่น 69-100 แล้วกด Enter)</label>
               <div class="input-with-scan">
-                <input id="stSerialInput" type="text" placeholder="ยิง USB/Wireless หรือพิมพ์แล้วกด Enter" />
+                <input id="stSerialInput" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์เลข/ช่วงเลข เช่น 69-100" />
                 <button type="button" class="btn btn-primary" onclick="openScanner('stSerialInput', 'สแกนตรวจนับรายเครื่อง')">สแกน QR</button>
                 <button type="button" class="btn btn-ok" onclick="addSerialScan()">เพิ่ม</button>
               </div>
             </div>
             <div class="field">
-              <label>หมายเหตุสำหรับเครื่องที่กำลังสแกน (กรณีเลขไม่ต่อ/รู้ว่าไปไหน)</label>
-              <input id="stSerialNote" type="text" placeholder="เช่น รอติดตั้งใบงาน xxx (ถ้ามี)" />
+              <label>คีย์ช่วงเลขมิเตอร์ใหม่ในกล่อง (ไม่ต้องแกะยิงทีละเครื่อง)</label>
+              <div class="flex-row" style="gap:6px;">
+                <input id="stRangeStart" type="text" placeholder="เลขเริ่มต้น (เช่น 69)" style="flex:1;" />
+                <span style="font-weight:700;color:var(--muted);">ถึง</span>
+                <input id="stRangeEnd" type="text" placeholder="เลขสิ้นสุด (เช่น 100)" style="flex:1;" onkeydown="if(event.key==='Enter'){event.preventDefault();addSerialScanRange();}" />
+                <button type="button" class="btn btn-outline btn-sm" onclick="addSerialScanRange()">เพิ่มช่วงเลข</button>
+              </div>
+            </div>
+            <div class="field" style="grid-column:1 / -1;">
+              <label>หมายเหตุสำหรับเครื่องที่กำลังนับ (กรณีเลขไม่ต่อ/อยู่ในกล่อง/รู้ว่าไปไหน)</label>
+              <input id="stSerialNote" type="text" placeholder="เช่น มิเตอร์ใหม่ในกล่อง หรือ รอติดตั้งใบงาน xxx (ถ้ามี)" />
             </div>
           </div>
 
           <div id="stSerialStats" class="flex-row mb-2" style="font-size:13px;"></div>
 
-          <div class="table-wrap" style="max-height:460px;">
+          <div class="table-wrap" style="max-height:420px;">
             <table>
               <thead>
                 <tr>
@@ -925,6 +940,33 @@
               </thead>
               <tbody id="stSerialBody"></tbody>
             </table>
+          </div>
+
+          <!-- MISSING PEA SERIALS PANEL -->
+          <div id="stMissingWrap" style="margin-top:16px;padding-top:14px;border-top:2px dashed #e5e7eb;">
+            <div class="card-title" style="margin-bottom:8px;">
+              <span style="color:var(--err);">รายการเลข PEA ที่ยังไม่พบ / ขาด (ตามหามิเตอร์ในคลัง — เฉพาะ 01+02)</span>
+              <div class="flex-row" style="flex-wrap:wrap;gap:6px;">
+                <span id="stMissingCountBadge" class="badge b-err">ขาด: 0 เครื่อง</span>
+                <button type="button" class="btn btn-outline btn-sm" onclick="exportMissingSerialsCsv()">Export CSV รายการขาด</button>
+                <button type="button" class="btn btn-primary btn-sm" onclick="printMissingSerialsList()">พิมพ์ใบตามหา (A4)</button>
+              </div>
+            </div>
+            <div class="flex-row mb-2" style="gap:8px;flex-wrap:wrap;">
+              <input id="stMissingSearch" type="text" placeholder="ค้นหาเลข PEA / รหัสพัสดุ / แบทช์ ในรายการที่ยังไม่พบ..." oninput="renderMissingSerialsTable_()" style="flex:1;min-width:220px;padding:7px 10px;border:1px solid #d1d5db;border-radius:8px;font-size:13px;" />
+              <span id="stMissingHint" style="font-size:12px;color:var(--muted);"></span>
+            </div>
+            <div class="table-wrap" style="max-height:380px;">
+              <table>
+                <thead>
+                  <tr>
+                    <th>ลำดับ</th><th>เลขที่ผลิตภัณฑ์ (PEA)</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th>
+                    <th>แบทช์</th><th>สถานะใน SAP</th><th>จัดการ</th>
+                  </tr>
+                </thead>
+                <tbody id="stMissingBody"></tbody>
+              </table>
+            </div>
           </div>
         </div>
 
@@ -939,12 +981,24 @@
               <button class="btn btn-ok" onclick="saveMb52Reconcile()">บันทึกผลกระทบยอดลงชีท</button>
             </div>
           </div>
+          <div class="flex-row mb-2" style="gap:10px;flex-wrap:wrap;align-items:center;justify-content:space-between;background:#f8fafc;padding:10px 12px;border-radius:10px;border:1px solid #e2e8f0;">
+            <div class="flex-row" style="gap:8px;align-items:center;flex-wrap:wrap;">
+              <label for="mb52ModeSelect" style="font-size:13px;font-weight:700;color:var(--text);">โหมดเทียบยอด:</label>
+              <select id="mb52ModeSelect" onchange="renderMb52Table()" style="padding:6px 10px;border:1px solid #cbd5e1;border-radius:8px;font-size:13px;font-weight:600;background:#fff;">
+                <option value="0102" selected>เฉพาะ 01+02 (ไม่รวมระงับ 07)</option>
+                <option value="all">รวมทั้งหมด (01+02+07 รวมระงับ 07)</option>
+              </select>
+            </div>
+            <div id="mb52SummaryBadges" class="flex-row" style="gap:6px;flex-wrap:wrap;font-size:12px;"></div>
+          </div>
           <div id="sapSyncResult" style="font-size:13px;margin-bottom:10px;"></div>
-          <div class="table-wrap" style="max-height:500px;">
+          <div class="table-wrap" style="max-height:520px;">
             <table>
               <thead>
                 <tr>
-                  <th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ยอด IQ09 (เครื่อง)</th><th>ยอด MB52 (SAP)</th>
+                  <th>รหัสพัสดุ</th><th>คำอธิบาย</th>
+                  <th>แยก IQ09 (01/02/07)</th><th>แยก MB52 (01/02/07)</th>
+                  <th id="thIqTotal">ยอด IQ09 (01+02)</th><th id="thMbTotal">ยอด MB52 (01+02)</th>
                   <th>ส่วนต่าง</th><th>ยอดนับจริง</th><th>หมายเหตุ</th>
                 </tr>
               </thead>
@@ -1784,7 +1838,7 @@
     function computeSafetyStockRows() {
       const readyCountMap = {};
       (APP_DATA.meters || []).forEach(m => {
-        if (m.status === 'พร้อมจ่าย' && m.material) {
+        if (m.status === 'พร้อมจ่าย' && !isBlocked07_(m) && m.material) {
           readyCountMap[m.material] = (readyCountMap[m.material] || 0) + 1;
         }
       });
@@ -3010,47 +3064,175 @@
     }
 
     /* ============================================================
-       SERIAL STOCKTAKE (SORTED BY MATERIAL -> SERIAL)
+       SERIAL STOCKTAKE (FILTER BY MATERIAL + BOX RANGE + SORTED)
        ============================================================ */
+    function populateStocktakeMaterialFilter_() {
+      const sel = document.getElementById('stMaterialFilter');
+      if (!sel) return;
+      const prev = sel.value;
+      const matMap = {};
+      let totalActive = 0;
+      (APP_DATA.meters || []).forEach(m => {
+        if (m.status === 'จำหน่ายแล้ว' || m.status === 'จ่ายแล้ว' || isBlocked07_(m)) return;
+        if (!isMeterOrCtVtMaterial_(m.material, m.desc)) return;
+        totalActive++;
+        if (!matMap[m.material]) matMap[m.material] = { desc: m.desc || '', count: 0 };
+        matMap[m.material].count++;
+      });
+      const mats = Object.keys(matMap).sort();
+      sel.innerHTML = `<option value="">-- นับทุกประเภทพัสดุ เฉพาะ 01+02 ไม่รวมระงับ 07 (ทั้งหมด ${totalActive.toLocaleString()} เครื่อง) --</option>` +
+        mats.map(mat => `<option value="${esc(mat)}">${esc(mat)} — ${esc(matMap[mat].desc)} (ในระบบ ${matMap[mat].count.toLocaleString()} เครื่อง)</option>`).join('');
+      if (prev && matMap[prev]) sel.value = prev;
+    }
+
+    function expandSerialRange_(startRaw, endRaw) {
+      const s = thaiToArabicDigits(String(startRaw || '').trim()).replace(/\s+/g, '');
+      const e = thaiToArabicDigits(String(endRaw || '').trim()).replace(/\s+/g, '');
+      if (!s || !e) return { ok: false, error: 'กรุณากรอกทั้งเลขเริ่มต้นและเลขสิ้นสุด' };
+
+      const ms = s.match(/^(.*?)(\d+)$/);
+      const me = e.match(/^(.*?)(\d+)$/);
+      if (!ms || !me) return { ok: false, error: 'รูปแบบช่วงเลขไม่ถูกต้อง (ตัวอย่างที่ถูก: 69 ถึง 100 หรือ 690000001 ถึง 690000100)' };
+      if (ms[1] !== me[1]) return { ok: false, error: 'คำนำหน้าเลขเริ่มต้นและเลขสิ้นสุดไม่ตรงกัน' };
+
+      const prefix = ms[1];
+      const n1 = parseInt(ms[2], 10);
+      const n2 = parseInt(me[2], 10);
+      if (isNaN(n1) || isNaN(n2) || n2 < n1) return { ok: false, error: 'เลขสิ้นสุดต้องมากกว่าหรือเท่ากับเลขเริ่มต้น' };
+
+      const count = n2 - n1 + 1;
+      if (count > 2000) return { ok: false, error: 'ช่วงเลขเกิน 2,000 เครื่องต่อครั้ง กรุณาแบ่งคีย์ทีละช่วง' };
+
+      const padLen = (ms[2].startsWith('0') || me[2].startsWith('0')) ? Math.max(ms[2].length, me[2].length) : 0;
+      const list = [];
+      for (let n = n1; n <= n2; n++) {
+        const numStr = padLen > 0 ? String(n).padStart(padLen, '0') : String(n);
+        list.push(prefix + numStr);
+      }
+      return { ok: true, list };
+    }
+
+    function pushSerialCodesToStocktake_(codes, noteText) {
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || '';
+      const meterBySerial = {};
+      (APP_DATA.meters || []).forEach(m => { if (m.serial) meterBySerial[m.serial] = m; });
+      const existingSet = new Set(SERIAL_SCANS.map(x => x.serial));
+
+      let added = 0, found = 0, notFound = 0, wrongMat = 0, blocked07 = 0, dup = 0;
+      codes.forEach(rawCode => {
+        const code = normalizeBarcode(thaiToArabicDigits(String(rawCode || '').trim()));
+        if (!code) return;
+        if (existingSet.has(code)) { dup++; return; }
+        existingSet.add(code);
+        const m = meterBySerial[code];
+        let result = m ? 'พบในคลังตรงตาม SAP' : 'ไม่พบใน SAP';
+        if (m && isBlocked07_(m)) {
+          result = 'สถานะระงับ (07) ไม่นับรวม 01+02';
+          blocked07++;
+        } else if (m && selectedMat && m.material !== selectedMat) {
+          result = 'คนละรหัสพัสดุ (' + m.material + ')';
+          wrongMat++;
+        } else if (m) {
+          found++;
+        } else {
+          notFound++;
+        }
+        SERIAL_SCANS.push({
+          material: m ? m.material : (selectedMat || 'ZZZ-ไม่พบใน SAP'),
+          desc: m ? m.desc : 'ไม่พบใน Master_Meters',
+          serial: code,
+          batch: m ? (m.batch || '') : '',
+          sysStatus: m ? m.status : 'ไม่พบใน SAP',
+          result: result,
+          note: noteText
+        });
+        added++;
+      });
+
+      if (added > 0) {
+        SERIAL_SCANS.sort((a, b) => {
+          const mc = a.material.localeCompare(b.material, 'th', { numeric: true });
+          if (mc !== 0) return mc;
+          return a.serial.localeCompare(b.serial, 'th', { numeric: true });
+        });
+        localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
+      }
+      return { added, found, notFound, wrongMat, blocked07, dup };
+    }
+
     function addSerialScan(overrideCode) {
       const inp = document.getElementById('stSerialInput');
       const noteInp = document.getElementById('stSerialNote');
-      const code = normalizeBarcode(overrideCode !== undefined ? overrideCode : inp.value);
-      if (!code) return;
+      const rawVal = thaiToArabicDigits(String(overrideCode !== undefined ? overrideCode : inp.value).trim());
+      if (!rawVal) return;
+      const noteText = noteInp.value.trim();
 
-      const existing = SERIAL_SCANS.find(x => x.serial === code);
-      if (existing) {
+      // รองรับพิมพ์ช่วงเลขโดยตรง เช่น 69-100 หรือ 690000001-690000100
+      const rangeMatch = rawVal.match(/^([^\s,\-]+)\s*[-–ถึง]\s*([^\s,\-]+)$/);
+      if (rangeMatch) {
+        const exp = expandSerialRange_(rangeMatch[1], rangeMatch[2]);
+        if (!exp.ok) {
+          playBeep('error');
+          showToast(exp.error);
+          return;
+        }
+        const st = pushSerialCodesToStocktake_(exp.list, noteText);
+        playBeep(st.added > 0 ? 'ok' : 'warn');
+        showToast(`เพิ่มช่วงเลข ${rangeMatch[1]}–${rangeMatch[2]} สำเร็จ ${st.added} เครื่อง (ตรง SAP ${st.found}, ไม่พบ ${st.notFound}${st.blocked07 ? ', ระงับ07 ' + st.blocked07 : ''}${st.wrongMat ? ', คนละรหัส ' + st.wrongMat : ''}${st.dup ? ', ซ้ำ ' + st.dup : ''})`);
+        inp.value = '';
+        renderSerialStocktakeTable();
+        inp.focus();
+        return;
+      }
+
+      // รองรับวางหลายเลขคั่นด้วยเว้นวรรค/ลูกน้ำ
+      const multiParts = rawVal.split(/[\s,]+/).filter(Boolean);
+      if (multiParts.length > 1) {
+        const st = pushSerialCodesToStocktake_(multiParts, noteText);
+        playBeep(st.added > 0 ? 'ok' : 'warn');
+        showToast(`เพิ่ม ${st.added} เครื่อง (ตรง SAP ${st.found}, ไม่พบ ${st.notFound}${st.dup ? ', ซ้ำ ' + st.dup : ''})`);
+        inp.value = '';
+        renderSerialStocktakeTable();
+        inp.focus();
+        return;
+      }
+
+      const code = normalizeBarcode(rawVal);
+      if (!code) return;
+      const st = pushSerialCodesToStocktake_([code], noteText);
+      if (st.dup > 0) {
         playBeep('warn');
         showToast('สแกนซ้ำ: ' + code);
         inp.value = '';
         inp.focus();
         return;
       }
-
-      const m = (APP_DATA.meters || []).find(x => x.serial === code);
-      SERIAL_SCANS.push({
-        material: m ? m.material : 'ZZZ-ไม่พบใน SAP',
-        desc: m ? m.desc : 'ไม่พบใน Master_Meters',
-        serial: code,
-        batch: m ? (m.batch || '') : '',
-        sysStatus: m ? m.status : 'ไม่พบใน SAP',
-        result: m ? 'พบในคลังตรงตาม SAP' : 'ไม่พบใน SAP',
-        note: noteInp.value.trim()
-      });
-
-      // เรียงลำดับตามรหัสพัสดุ -> เลขที่ผลิตภัณฑ์อัตโนมัติ
-      SERIAL_SCANS.sort((a, b) => {
-        const mc = a.material.localeCompare(b.material, 'th', { numeric: true });
-        if (mc !== 0) return mc;
-        return a.serial.localeCompare(b.serial, 'th', { numeric: true });
-      });
-
-      localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
-      playBeep(m ? 'ok' : 'error');
+      playBeep(st.found > 0 ? 'ok' : ((st.wrongMat > 0 || st.blocked07 > 0) ? 'warn' : 'error'));
+      if (st.blocked07 > 0) showToast(`เตือน: ${code} เป็นสถานะระงับ (07) ไม่นับรวมในยอด 01+02`);
+      else if (st.wrongMat > 0) showToast(`เตือน: ${code} อยู่คนละรหัสพัสดุกับประเภทที่เลือก`);
       inp.value = '';
       noteInp.value = '';
       renderSerialStocktakeTable();
       inp.focus();
+    }
+
+    function addSerialScanRange() {
+      const sInp = document.getElementById('stRangeStart');
+      const eInp = document.getElementById('stRangeEnd');
+      const noteInp = document.getElementById('stSerialNote');
+      const exp = expandSerialRange_(sInp.value, eInp.value);
+      if (!exp.ok) {
+        playBeep('error');
+        showToast(exp.error);
+        return;
+      }
+      const st = pushSerialCodesToStocktake_(exp.list, noteInp.value.trim());
+      playBeep(st.added > 0 ? 'ok' : 'warn');
+      showToast(`เพิ่มช่วงเลข ${sInp.value.trim()}–${eInp.value.trim()} สำเร็จ ${st.added} เครื่อง (ตรง SAP ${st.found}, ไม่พบ ${st.notFound}${st.wrongMat ? ', คนละรหัส ' + st.wrongMat : ''}${st.dup ? ', ซ้ำ ' + st.dup : ''})`);
+      sInp.value = '';
+      eInp.value = '';
+      renderSerialStocktakeTable();
+      sInp.focus();
     }
 
     function updateSerialNote(serial, val) {
@@ -3068,87 +3250,343 @@
     }
 
     function clearSerialStocktake() {
-      if (!confirm('ต้องการล้างรายการตรวจนับที่สแกนไว้รอบนี้ทั้งหมดหรือไม่?')) return;
-      SERIAL_SCANS = [];
-      localStorage.removeItem('nci_serial_scans');
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || '';
+      if (selectedMat) {
+        const msg = `ต้องการล้างเฉพาะรายการนับของรหัส ${selectedMat} หรือล้างทั้งหมด?\nกด ตกลง เพื่อล้างเฉพาะรหัส ${selectedMat}`;
+        if (!confirm(msg)) return;
+        SERIAL_SCANS = SERIAL_SCANS.filter(x => x.material !== selectedMat);
+      } else {
+        if (!confirm('ต้องการล้างรายการตรวจนับที่สแกนไว้รอบนี้ทั้งหมดหรือไม่?')) return;
+        SERIAL_SCANS = [];
+      }
+      localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
       renderSerialStocktakeTable();
     }
 
     function renderSerialStocktakeTable() {
-      const found = SERIAL_SCANS.filter(x => x.result === 'พบในคลังตรงตาม SAP').length;
-      const missing = SERIAL_SCANS.length - found;
+      populateStocktakeMaterialFilter_();
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || '';
+      const visibleScans = selectedMat
+        ? SERIAL_SCANS.filter(x => x.material === selectedMat)
+        : SERIAL_SCANS;
+
+      const found = visibleScans.filter(x => x.result === 'พบในคลังตรงตาม SAP').length;
+      const missing = visibleScans.length - found;
+
+      let targetHtml = '';
+      if (selectedMat) {
+        const expectedInSap = (APP_DATA.meters || []).filter(m =>
+          m.material === selectedMat && m.status !== 'จำหน่ายแล้ว' && m.status !== 'จ่ายแล้ว' && !isBlocked07_(m)
+        ).length;
+        const remain = Math.max(0, expectedInSap - found);
+        targetHtml = `<span class="badge b-info">เป้าหมายในระบบ (${esc(selectedMat)}): ${expectedInSap.toLocaleString()} เครื่อง | เหลือยังไม่นับ: ${remain.toLocaleString()}</span>`;
+      }
+
       document.getElementById('stSerialStats').innerHTML = `
-        <span class="badge b-purple">สแกนแล้วทั้งหมด: ${SERIAL_SCANS.length} เครื่อง</span>
-        <span class="badge b-ok">พบตรงใน SAP: ${found}</span>
-        <span class="badge b-err">ไม่พบใน SAP: ${missing}</span>
+        ${targetHtml}
+        <span class="badge b-purple">นับแล้ว${selectedMat ? 'ในหมวดนี้' : 'ทั้งหมด'}: ${visibleScans.length.toLocaleString()} เครื่อง</span>
+        <span class="badge b-ok">พบตรงใน SAP: ${found.toLocaleString()}</span>
+        <span class="badge b-err">ไม่พบ/ต่างหมวด: ${missing.toLocaleString()}</span>
       `;
-      if (!SERIAL_SCANS.length) {
-        document.getElementById('stSerialBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ยังไม่มีรายการสแกน — ใช้เครื่องสแกน USB/Wireless หรือกดปุ่มสแกน QR ได้เลย</td></tr>';
+      if (!visibleScans.length) {
+        document.getElementById('stSerialBody').innerHTML = '<tr><td colspan="8" style="text-align:center;color:var(--muted);">ยังไม่มีรายการนับ — ยิงบาร์โค้ด, สแกน QR หรือคีย์ช่วงเลข (เช่น 69-100) ได้เลย</td></tr>';
+        renderMissingSerialsTable_();
         return;
       }
-      document.getElementById('stSerialBody').innerHTML = SERIAL_SCANS.map((x, idx) => `
+      document.getElementById('stSerialBody').innerHTML = visibleScans.map((x, idx) => {
+        const resBadge = x.result === 'พบในคลังตรงตาม SAP'
+          ? '<span class="badge b-ok">ตรงตาม SAP</span>'
+          : ((x.result.startsWith('คนละรหัส') || x.result.startsWith('สถานะระงับ')) ? `<span class="badge b-warn">${esc(x.result)}</span>` : '<span class="badge b-err">ไม่พบใน SAP</span>');
+        return `
         <tr>
           <td>${idx + 1}</td>
           <td><strong>${esc(x.material)}</strong></td>
           <td>${esc(x.desc)}</td>
           <td><strong>${esc(x.serial)}</strong></td>
           <td>${statusBadge(x.sysStatus)}</td>
-          <td>${x.result === 'พบในคลังตรงตาม SAP' ? '<span class="badge b-ok">ตรงตาม SAP</span>' : '<span class="badge b-err">ไม่พบใน SAP</span>'}</td>
+          <td>${resBadge}</td>
           <td><input type="text" value="${esc(x.note)}" style="padding:4px 8px;border:1px solid #d1d5db;border-radius:6px;width:190px;" onchange="updateSerialNote('${esc(x.serial)}', this.value)" placeholder="ระบุหมายเหตุ..." /></td>
           <td><button class="btn btn-err btn-sm" onclick="removeSerialScan('${esc(x.serial)}')">ลบ</button></td>
+        </tr>`;
+      }).join('');
+      renderMissingSerialsTable_();
+    }
+
+    function getMissingSerialMeters_() {
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || '';
+      const scannedSet = new Set(SERIAL_SCANS.map(x => String(x.serial || '').trim()));
+      const list = (APP_DATA.meters || []).filter(m => {
+        if (!m.serial) return false;
+        if (m.status === 'จำหน่ายแล้ว' || m.status === 'จ่ายแล้ว' || isBlocked07_(m)) return false;
+        if (!isMeterOrCtVtMaterial_(m.material, m.desc)) return false;
+        if (selectedMat && m.material !== selectedMat) return false;
+        return !scannedSet.has(String(m.serial).trim());
+      });
+      list.sort((a, b) => {
+        const mc = String(a.material || '').localeCompare(String(b.material || ''), 'th', { numeric: true });
+        if (mc !== 0) return mc;
+        return String(a.serial || '').localeCompare(String(b.serial || ''), 'th', { numeric: true });
+      });
+      return list;
+    }
+
+    function renderMissingSerialsTable_() {
+      const tbody = document.getElementById('stMissingBody');
+      const badge = document.getElementById('stMissingCountBadge');
+      const hint = document.getElementById('stMissingHint');
+      if (!tbody) return;
+
+      const allMissing = getMissingSerialMeters_();
+      const qRaw = (document.getElementById('stMissingSearch') || {}).value || '';
+      const filtered = qRaw.trim()
+        ? allMissing.filter(m => matchesSmartQuery(`${m.serial} ${m.material} ${m.desc} ${m.batch} ${m.status}`, qRaw))
+        : allMissing;
+
+      if (badge) badge.textContent = `ขาด/ยังไม่พบ: ${allMissing.length.toLocaleString()} เครื่อง`;
+
+      if (!filtered.length) {
+        tbody.innerHTML = allMissing.length === 0
+          ? '<tr><td colspan="7" style="text-align:center;color:var(--ok);font-weight:700;">เยี่ยมมาก! นับครบทุกเครื่องในหมวดนี้แล้ว (ไม่มีเลข PEA ขาด)</td></tr>'
+          : '<tr><td colspan="7" style="text-align:center;color:var(--muted);">ไม่พบเลข PEA ที่ตรงกับคำค้นหา</td></tr>';
+        if (hint) hint.textContent = '';
+        return;
+      }
+
+      const MAX_SHOW = 300;
+      const shown = filtered.slice(0, MAX_SHOW);
+      if (hint) {
+        hint.textContent = filtered.length > MAX_SHOW
+          ? `แสดง ${MAX_SHOW} จาก ${filtered.length.toLocaleString()} เครื่อง (เลือกประเภทพัสดุหรือพิมพ์ค้นหาเพื่อกรอง หรือกด Export CSV เพื่อดูทั้งหมด)`
+          : `แสดงทั้งหมด ${filtered.length.toLocaleString()} เครื่อง`;
+      }
+
+      tbody.innerHTML = shown.map((m, idx) => `
+        <tr>
+          <td>${idx + 1}</td>
+          <td><strong style="font-family:monospace;font-size:14px;color:var(--err);">${esc(m.serial)}</strong></td>
+          <td><strong>${esc(m.material)}</strong></td>
+          <td>${esc(m.desc || '')}</td>
+          <td>${esc(m.batch || '-')}</td>
+          <td><span class="badge ${m.status === 'พร้อมจ่าย' ? 'b-ok' : 'b-warn'}">${esc(m.status || '')}</span></td>
+          <td><button type="button" class="btn btn-ok btn-sm" onclick="markMissingSerialFound_('${esc(m.serial)}')">พบแล้ว (+นับ)</button></td>
+        </tr>
+      `).join('');
+    }
+
+    function markMissingSerialFound_(serial) {
+      if (!serial) return;
+      const st = pushSerialCodesToStocktake_([serial], 'พบจากการตามหารายการขาด');
+      if (st.added > 0) {
+        playBeep('ok');
+        showToast(`บันทึกพบเลข PEA ${serial} เรียบร้อย`);
+        renderSerialStocktakeTable();
+      }
+    }
+
+    function exportMissingSerialsCsv() {
+      const list = getMissingSerialMeters_();
+      if (!list.length) {
+        showToast('ไม่มีรายการเลข PEA ที่ขาด');
+        return;
+      }
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || 'ALL';
+      const headers = ['ลำดับ', 'เลขที่ผลิตภัณฑ์ (PEA)', 'รหัสพัสดุ', 'คำอธิบาย', 'แบทช์', 'สถานะใน SAP'];
+      const rows = list.map((m, i) => [
+        i + 1, m.serial || '', m.material || '', m.desc || '', m.batch || '', m.status || ''
+      ]);
+      const csv = '\uFEFF' + [headers, ...rows].map(r => r.map(v => '"' + String(v).replace(/"/g, '""') + '"').join(',')).join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Missing_PEA_${selectedMat}_${new Date().toISOString().slice(0, 10)}.csv`;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      showToast(`ส่งออกรายการเลข PEA ที่ขาด ${list.length.toLocaleString()} เครื่องเรียบร้อย`);
+    }
+
+    function printMissingSerialsList() {
+      const list = getMissingSerialMeters_();
+      if (!list.length) {
+        showToast('ไม่มีรายการเลข PEA ที่ขาด');
+        return;
+      }
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || 'ทุกประเภทพัสดุ (มิเตอร์และ CT/VT)';
+      const nowStr = new Date().toLocaleString('th-TH');
+      const trs = list.map((m, i) => `
+        <tr>
+          <td style="text-align:center;">${i + 1}</td>
+          <td style="font-family:monospace;font-weight:700;font-size:13px;">${esc(m.serial)}</td>
+          <td>${esc(m.material)}</td>
+          <td>${esc(m.desc || '')}</td>
+          <td style="text-align:center;">${esc(m.batch || '-')}</td>
+          <td style="text-align:center;">${esc(m.status || '')}</td>
+          <td style="width:90px;"></td>
         </tr>`).join('');
+      const w = window.open('', '_blank', 'width=960,height=720');
+      if (!w) { showToast('กรุณาอนุญาต Pop-up เพื่อพิมพ์ใบตามหา'); return; }
+      w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="utf-8"><title>ใบตามหามิเตอร์ขาด (PEA)</title>
+        <style>
+          body{font-family:'Sarabun',sans-serif;padding:20px;color:#111;font-size:12px;}
+          h2{margin:0 0 4px;font-size:16px;}
+          .meta{color:#444;margin-bottom:12px;font-size:12px;}
+          table{width:100%;border-collapse:collapse;}
+          th,td{border:1px solid #444;padding:5px 7px;text-align:left;}
+          th{background:#f1f5f9;text-align:center;}
+          @media print{.no-print{display:none;}}
+        </style></head><body>
+        <div class="no-print" style="margin-bottom:10px;text-align:right;">
+          <button onclick="window.print()" style="padding:6px 14px;font-weight:700;cursor:pointer;">พิมพ์ใบตามหา (A4)</button>
+        </div>
+        <h2>ใบติดตามตรวจสอบมิเตอร์ที่ยังไม่พบจากการตรวจนับ (คลังย่อย 1004 กฟส.นครชัยศรี)</h2>
+        <div class="meta">หมวดพัสดุ: <strong>${esc(selectedMat)}</strong> | จำนวนที่ยังไม่พบ: <strong>${list.length.toLocaleString()} เครื่อง</strong> (เฉพาะ 01+02 ไม่รวมระงับ 07) | พิมพ์เมื่อ: ${esc(nowStr)}</div>
+        <table>
+          <thead><tr><th>ลำดับ</th><th>เลขที่ผลิตภัณฑ์ (PEA)</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>แบทช์</th><th>สถานะใน SAP</th><th>หมายเหตุ/พบที่</th></tr></thead>
+          <tbody>${trs}</tbody>
+        </table>
+      </body></html>`);
+      w.document.close();
     }
 
     function saveSerialStocktakeToSheet() {
-      if (!SERIAL_SCANS.length) { showToast('ยังไม่มีรายการสแกน'); return; }
-      const roundName = prompt('ตั้งชื่อรอบตรวจนับ:', 'ตรวจนับ ' + new Date().toLocaleDateString('th-TH')) || '';
+      const selectedMat = (document.getElementById('stMaterialFilter') || {}).value || '';
+      const targetRows = selectedMat
+        ? SERIAL_SCANS.filter(x => x.material === selectedMat)
+        : SERIAL_SCANS;
+      if (!targetRows.length) { showToast('ยังไม่มีรายการตรวจนับ'); return; }
+      const defName = (selectedMat ? `ตรวจนับ ${selectedMat} ` : 'ตรวจนับ ') + new Date().toLocaleDateString('th-TH');
+      const roundName = prompt('ตั้งชื่อรอบตรวจนับ:', defName) || '';
       if (!roundName) return;
 
       google.script.run
         .withSuccessHandler(res => {
           showToast((res && res.message) || 'บันทึกผลตรวจนับสำเร็จ');
-          SERIAL_SCANS = [];
-          localStorage.removeItem('nci_serial_scans');
+          if (selectedMat) {
+            SERIAL_SCANS = SERIAL_SCANS.filter(x => x.material !== selectedMat);
+          } else {
+            SERIAL_SCANS = [];
+          }
+          localStorage.setItem('nci_serial_scans', JSON.stringify(SERIAL_SCANS));
           renderSerialStocktakeTable();
         })
         .withFailureHandler(err => showToast(err.message))
-        .saveSerialStockCheck(roundName, CURRENT_USER.name, SERIAL_SCANS);
+        .saveSerialStockCheck(roundName, CURRENT_USER.name, targetRows);
     }
 
     /* ============================================================
        MB52 RECONCILE & SAP SYNC (01_Inbox -> 02_Processed / 03_Error)
        ============================================================ */
+    function isMeterOrCtVtMaterial_(mat, desc) {
+      const m = String(mat || '').trim();
+      if (!/^1-06-00[1-7]-/.test(m)) return false;
+      if (m === '1-06-007-0511') return false; // GSM/GPRS MODEM (อุปกรณ์ประกอบ)
+      const d = String(desc || '').toUpperCase();
+      if (/\bMODEM\b|\bCABINET\b|\bPLATE\b|\bSEAL|\bPLIERS\b|ลวดร้อยตรา|ตะกั่วตีตรา/.test(d)) return false;
+      return true;
+    }
+
+    function isBlocked07_(m) {
+      if (!m) return false;
+      const st = String(m.stockType == null ? '' : m.stockType).trim().replace(/\.0+$/, '');
+      return st === '07' || st === '7' || m.status === 'รอจำหน่าย';
+    }
+
+    function normStockTypeClient_(val) {
+      const s = String(val == null ? '' : val).trim().replace(/\.0+$/, '');
+      if (s === '1' || s === '01') return '01';
+      if (s === '2' || s === '02') return '02';
+      if (s === '7' || s === '07') return '07';
+      return s;
+    }
+
     function renderMb52Table() {
-      const iqCount = {};
+      const modeEl = document.getElementById('mb52ModeSelect');
+      const include07 = modeEl && modeEl.value === 'all';
+      const thIq = document.getElementById('thIqTotal');
+      const thMb = document.getElementById('thMbTotal');
+      if (thIq) thIq.textContent = include07 ? 'ยอด IQ09 (01+02+07)' : 'ยอด IQ09 (01+02)';
+      if (thMb) thMb.textContent = include07 ? 'ยอด MB52 (01+02+07)' : 'ยอด MB52 (01+02)';
+
+      const iqMap = {};
       (APP_DATA.meters || []).forEach(m => {
-        if (m.status !== 'จำหน่ายแล้ว' && m.status !== 'จ่ายแล้ว') {
-          iqCount[m.material] = (iqCount[m.material] || 0) + 1;
-        }
+        if (m.status === 'จำหน่ายแล้ว' || m.status === 'จ่ายแล้ว') return;
+        if (!isMeterOrCtVtMaterial_(m.material, m.desc)) return;
+        if (!iqMap[m.material]) iqMap[m.material] = { q01: 0, q02: 0, q07: 0, desc: m.desc || '' };
+        const st = normStockTypeClient_(m.stockType);
+        if (st === '07' || m.status === 'รอจำหน่าย') iqMap[m.material].q07++;
+        else if (st === '02') iqMap[m.material].q02++;
+        else iqMap[m.material].q01++;
       });
+
       const mb52Map = {};
       (APP_DATA.mb52 || []).forEach(r => {
-        if (!r.material || (!String(r.material).startsWith('1-06-') && !iqCount[r.material])) return;
-        if (!mb52Map[r.material]) mb52Map[r.material] = { material: r.material, desc: r.desc, qty: 0 };
-        mb52Map[r.material].qty += Number(r.qty || 0);
+        if (!r.material || !isMeterOrCtVtMaterial_(r.material, r.desc)) return;
+        if (!mb52Map[r.material]) mb52Map[r.material] = { material: r.material, desc: r.desc, q01: 0, q02: 0, q07: 0 };
+        const hasSplit = (r.qty01 !== undefined && r.qty01 !== null);
+        mb52Map[r.material].q01 += Number(hasSplit ? r.qty01 : (r.qty || 0));
+        mb52Map[r.material].q02 += Number(r.qty02 || 0);
+        mb52Map[r.material].q07 += Number(r.qty07 || 0);
       });
-      const allMats = Array.from(new Set([...Object.keys(iqCount), ...Object.keys(mb52Map)])).sort();
 
-      document.getElementById('mb52Body').innerHTML = allMats.map(mat => {
-        const iq = iqCount[mat] || 0;
-        const mb = mb52Map[mat] ? Number(mb52Map[mat].qty.toFixed(2)) : 0;
+      const fmtBreak = (o) => {
+        const a = Number((o.q01 || 0).toFixed(2));
+        const b = Number((o.q02 || 0).toFixed(2));
+        const c = Number((o.q07 || 0).toFixed(2));
+        const p2 = b > 0 ? `<span style="color:#d97706;font-weight:700;">02:${b}</span>` : `<span style="color:#94a3b8;">02:0</span>`;
+        const p7 = c > 0 ? `<span style="color:#dc2626;font-weight:700;">07:${c}</span>` : `<span style="color:#94a3b8;">07:0</span>`;
+        return `<span style="font-size:12px;white-space:nowrap;">01:<strong>${a}</strong> | ${p2} | ${p7}</span>`;
+      };
+
+      const allMats = Array.from(new Set([...Object.keys(iqMap), ...Object.keys(mb52Map)]))
+        .filter(mat => {
+          const iqO = iqMap[mat] || { q01: 0, q02: 0, q07: 0 };
+          const mbO = mb52Map[mat] || { q01: 0, q02: 0, q07: 0 };
+          const iqVal = include07 ? (iqO.q01 + iqO.q02 + iqO.q07) : (iqO.q01 + iqO.q02);
+          const mbVal = include07 ? (mbO.q01 + mbO.q02 + mbO.q07) : (mbO.q01 + mbO.q02);
+          return iqVal > 0 || mbVal > 0;
+        })
+        .sort();
+
+      let sumIq = 0, sumMb = 0, sumIq07 = 0, sumMb07 = 0, matchCount = 0, diffCount = 0;
+      const rowsHtml = allMats.map(mat => {
+        const iqO = iqMap[mat] || { q01: 0, q02: 0, q07: 0, desc: '' };
+        const mbO = mb52Map[mat] || { q01: 0, q02: 0, q07: 0, desc: '' };
+        const iq = Number((include07 ? (iqO.q01 + iqO.q02 + iqO.q07) : (iqO.q01 + iqO.q02)).toFixed(2));
+        const mb = Number((include07 ? (mbO.q01 + mbO.q02 + mbO.q07) : (mbO.q01 + mbO.q02)).toFixed(2));
         const diff = Number((iq - mb).toFixed(2));
-        const desc = (mb52Map[mat] && mb52Map[mat].desc) || ((APP_DATA.meters.find(m => m.material === mat) || {}).desc || '');
+        sumIq += iq; sumMb += mb;
+        sumIq07 += iqO.q07; sumMb07 += mbO.q07;
+        if (diff === 0) matchCount++; else diffCount++;
+        const desc = mbO.desc || iqO.desc || '';
         return `
           <tr data-mat="${esc(mat)}" data-desc="${esc(desc)}" data-iq="${iq}" data-mb="${mb}">
             <td><strong>${esc(mat)}</strong></td>
             <td>${esc(desc)}</td>
-            <td>${iq}</td>
-            <td>${mb}</td>
-            <td style="font-weight:700;color:${diff === 0 ? 'var(--ok)' : 'var(--err)'};">${diff}</td>
-            <td><input type="number" step="any" class="mb52-actual" value="${iq}" style="width:90px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
-            <td><input type="text" class="mb52-note" placeholder="หมายเหตุ" style="width:160px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
+            <td>${fmtBreak(iqO)}</td>
+            <td>${fmtBreak(mbO)}</td>
+            <td style="font-weight:700;">${iq}</td>
+            <td style="font-weight:700;">${mb}</td>
+            <td style="font-weight:700;color:${diff === 0 ? 'var(--ok)' : 'var(--err)'};">${diff > 0 ? '+' + diff : diff}</td>
+            <td><input type="number" step="any" class="mb52-actual" value="${iq}" style="width:82px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
+            <td><input type="text" class="mb52-note" placeholder="หมายเหตุ" style="width:150px;padding:4px 6px;border:1px solid #d1d5db;border-radius:6px;" /></td>
           </tr>`;
       }).join('');
+
+      document.getElementById('mb52Body').innerHTML = rowsHtml;
+      const sumEl = document.getElementById('mb52SummaryBadges');
+      if (sumEl) {
+        const netDiff = Number((sumIq - sumMb).toFixed(2));
+        sumEl.innerHTML = `
+          <span class="badge b-info">IQ09: ${sumIq.toLocaleString()}</span>
+          <span class="badge b-purple">MB52: ${sumMb.toLocaleString()}</span>
+          <span class="badge ${netDiff === 0 ? 'b-ok' : 'b-err'}">ส่วนต่างรวม: ${netDiff > 0 ? '+' + netDiff.toLocaleString() : netDiff.toLocaleString()}</span>
+          <span class="badge b-ok">ตรงเป๊ะ: ${matchCount} รหัส</span>
+          <span class="badge b-warn">ต่าง: ${diffCount} รหัส</span>
+          <span class="badge" style="background:#f1f5f9;color:#475569;">ระงับ 07 (IQ ${sumIq07} / MB ${sumMb07})</span>
+        `;
+      }
     }
 
     function saveMb52Reconcile() {
@@ -3294,8 +3732,27 @@
 
       const out = [];
       let curMat = null;
+      let colUnres = 5, colUnit = 6, colQual = 10, colBlock = 12;
+      const parseMb52Num_ = v => {
+        const s = String(v || '').replace(/,/g, '').trim();
+        if (!s) return NaN;
+        const n = parseFloat(s);
+        return isNaN(n) ? NaN : n;
+      };
       for (const cols of linesCols) {
         if (!cols.some(Boolean)) continue;
+        // ตรวจจับตำแหน่งคอลัมน์จากแถวหัวตาราง MB52 แยก 01 ที่ใช้ได้ / 02 ตรวจสอบคุณภาพ / 07 ระงับ
+        const idxUnres = cols.findIndex(c => /ที่ใช้ได้|Unrestricted/i.test(c));
+        if (idxUnres !== -1) {
+          colUnres = idxUnres;
+          const idxU = cols.findIndex(c => /^หน่วย$|^BUn$|^Unit$/i.test(c));
+          if (idxU !== -1) colUnit = idxU;
+          const idxQ = cols.findIndex(c => /ตรวจสอบคุณภาพ|Quality/i.test(c));
+          if (idxQ !== -1) colQual = idxQ;
+          const idxB = cols.findIndex(c => /^ระงับ$|Blocked/i.test(c));
+          if (idxB !== -1) colBlock = idxB;
+          continue;
+        }
         const matCol = cols.findIndex(c => /^\d-\d{2}-\d{3}-\d{4}/.test(c));
         if (matCol !== -1) {
           const mat = cols[matCol];
@@ -3305,12 +3762,18 @@
         if (curMat) {
           const sloc = cols[1] || '';
           const batch = cols[3] || '';
-          const qtyRaw = String(cols[5] || '').replace(/,/g, '');
-          const unit = cols[6] || '';
-          if (sloc && qtyRaw !== '' && !isNaN(parseFloat(qtyRaw))) {
+          const unit = cols[colUnit] || cols[6] || '';
+          const r01 = parseMb52Num_(cols[colUnres]);
+          const r02 = parseMb52Num_(cols[colQual]);
+          const r07 = parseMb52Num_(cols[colBlock]);
+          if (sloc && (!isNaN(r01) || !isNaN(r02) || !isNaN(r07))) {
+            const q01 = Math.round((isNaN(r01) ? 0 : r01) * 1000) / 1000;
+            const q02 = Math.round((isNaN(r02) ? 0 : r02) * 1000) / 1000;
+            const q07 = Math.round((isNaN(r07) ? 0 : r07) * 1000) / 1000;
+            const qty0102 = Math.round((q01 + q02) * 1000) / 1000;
             out.push({
               material: curMat.material, desc: curMat.desc, plant: curMat.plant,
-              sloc: sloc, batch: batch, qty: parseFloat(qtyRaw), unit: unit
+              sloc: sloc, batch: batch, qty: qty0102, qty01: q01, qty02: q02, qty07: q07, unit: unit
             });
           }
         }
