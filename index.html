@@ -380,19 +380,25 @@
                 <input id="safetyReqNote" type="text" placeholder="เว้นว่างได้" />
               </div>
               <div class="field">
-                <label>ชื่อผู้เบิก (และรหัสพนักงาน)</label>
-                <input id="safetyReqRequester" type="text" value="(นายมานะ มาหอม) 506495" />
+                <label>เลือกผู้เบิก (จากรายชื่อ User ในระบบ)</label>
+                <select id="safetyReqRequesterSelect" onchange="onSafetyRequesterSelectChange()">
+                  <option value="">-- ตามผู้เข้าใช้งานปัจจุบัน --</option>
+                </select>
+              </div>
+              <div class="field">
+                <label>ชื่อผู้เบิกที่พิมพ์ในใบเบิก (แก้ไขได้)</label>
+                <input id="safetyReqRequester" type="text" value="" placeholder="ระบบดึงจากผู้เข้าใช้งานอัตโนมัติ" />
               </div>
               <div class="field">
                 <label>ตำแหน่งผู้ตรวจ (ต่อท้ายเส้นประ)</label>
                 <input id="safetyReqInspectorPos" type="text" value="หผ.มต." />
               </div>
               <div class="field">
-                <label>ชื่อผู้อนุมัติ</label>
+                <label>ชื่อผู้อนุมัติ (พิมพ์แก้ไขได้)</label>
                 <input id="safetyReqApproverName" type="text" value="นายศาศวัต ควรประกอบกิจ" />
               </div>
               <div class="field">
-                <label>ตำแหน่งผู้อนุมัติ</label>
+                <label>ตำแหน่งผู้อนุมัติ (พิมพ์แก้ไขได้)</label>
                 <input id="safetyReqApproverPos" type="text" value="ชจก.(ท) ปฏิบัติงานแทน ผจก.กฟส.นครชัยศรี" />
               </div>
             </div>
@@ -1005,7 +1011,7 @@
     const JOB_TYPES = {
       'ขอเบิก': ['ติดตั้ง', 'ติดตั้ง EV', 'Soler', 'เปลี่ยนประเภท', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.ชำรุด', 'สป.E', 'ไฟเกษตร', 'ไฟชั่วคราว', 'เมนชายคา'],
       'คืนคลัง': ['เปลี่ยนประเภท', 'Soler', 'เพิ่มขนาด', 'ลดขนาด', 'เลิกใช้', 'สป.E', 'ค้างชำระ', 'ไฟเกษตร', 'ไฟชั่วคราว', 'เมนชายคา'],
-      'รับเข้าชำรุด': ['จอไม่แสดงค่า', 'ไม่หมุน', 'หมุนติดขัด', 'ตราข้างขาด', 'ไหม้ทั้งเครื่อง', 'ขดลวดกระแสชำรุด', 'ชุดแรงดัน,กระแสขาด', 'ซอฟแวร์ชำรุด', 'เวลา-วันที่ไม่ตรง', 'อายุเกิน 10 ปี', 'ซ็อตเทอร์มินอล', 'หมุนเอง', 'แรงดันเกิน(ฟ้าลง)']
+      'รับเข้าชำรุด': ['จอไม่แสดงค่า', 'ไม่หมุน', 'หมุนติดขัด', 'ตราข้างขาด', 'ไหม้ทั้งเครื่อง', 'ขดลวดกระแสชำรุด', 'ชุดแรงดัน,กระแสขาด', 'ซอฟแวร์ชำรุด', 'เวลา-วันที่ไม่ตรง', 'อายุเกิน 10 ปี', 'ซ็อตเทอร์มินอล', 'หมุนเอง', 'แรงดันเกิน(ฟ้าลง)', 'ฝ้ามั่ว', 'แตก (อุบัติเหตุ)', 'แตก (กิ่งไม้หล่นใส่)']
     };
 
     const TH_TO_EN = {
@@ -1019,8 +1025,27 @@
       '(':'Z',')':'X','ฉ':'C','ฮ':'V','ฺ':'B','์':'N','?':'M','ฒ':'<','ฬ':'>','ฦ':'?'
     };
 
+    function thaiToArabicDigits(str) {
+      const th = '๐๑๒๓๔๕๖๗๘๙';
+      return String(str == null ? '' : str).replace(/[๐-๙]/g, ch => String(th.indexOf(ch)));
+    }
+
+    function normalizeSearchQuery(raw) {
+      return thaiToArabicDigits(String(raw || '')).replace(/[\r\n\t]+/g, '').trim();
+    }
+
+    function matchesSmartQuery(haystackStr, rawQuery) {
+      const qNorm = normalizeSearchQuery(rawQuery).toLowerCase();
+      if (!qNorm) return true;
+      const hayNorm = thaiToArabicDigits(String(haystackStr || '')).toLowerCase();
+      if (hayNorm.includes(qNorm)) return true;
+      const qCompact = qNorm.replace(/[-\s]/g, '');
+      if (qCompact && hayNorm.replace(/[-\s]/g, '').includes(qCompact)) return true;
+      return false;
+    }
+
     function normalizeBarcode(raw) {
-      let s = String(raw || '').trim();
+      let s = thaiToArabicDigits(String(raw || '')).trim();
       if (/[\u0E00-\u0E7F]/.test(s)) {
         s = s.split('').map(ch => TH_TO_EN[ch] || ch).join('');
       }
@@ -1116,6 +1141,7 @@
       document.getElementById('dispAuthDate').value = today;
       const sReqDateEl = document.getElementById('safetyReqDate');
       if (sReqDateEl && !sReqDateEl.value) sReqDateEl.value = today;
+      populateSafetyRequesterUsers(true);
       try { SERIAL_SCANS = JSON.parse(localStorage.getItem('nci_serial_scans') || '[]'); } catch (e) { SERIAL_SCANS = []; }
       updateJobTypeOptions();
 
@@ -1184,7 +1210,7 @@
 
     function scheduleRemoteAllDbSearch(immediate) {
       clearTimeout(REMOTE_SEARCH_TIMER);
-      const q = normalizeBarcode((document.getElementById('searchQuery') || {}).value || '');
+      const q = normalizeSearchQuery((document.getElementById('searchQuery') || {}).value || '');
       const stFilter = (document.getElementById('searchStatusFilter') || {}).value || '';
 
       const needsRemote =
@@ -1234,6 +1260,7 @@
       SERVER_HIST_ROWS = null;
       DAMAGED_TX_FETCHED = false;
       renderKpiAndDashboard();
+      populateSafetyRequesterUsers(false);
       renderSafetyStockTable(true);
       populateReceiveMaterials();
       renderSearchTable();
@@ -1328,7 +1355,7 @@
        SAFETY STOCK ALERT (>= 10% DROP) & AUTO REQUISITION FORM
        อ้างอิงเกณฑ์ Safety Stock กฟส.นช. ประจำปี 2568 (กลุ่ม 1-06- จำนวน 75 รายการ)
        ============================================================ */
-    const SAFETY_STOCK_ITEMS = [{"key": "1-06-005-0001", "codes": ["1-06-005-0001"], "codeLabel": "1-06-005-0001", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0002", "codes": ["1-06-005-0002"], "codeLabel": "1-06-005-0002", "desc": "METER,WATTHOUR,1 P,2 W 10(30)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0003", "codes": ["1-06-005-0003"], "codeLabel": "1-06-005-0003", "desc": "METER,WATTHOUR,1 P,2 W 20(40)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0007", "codes": ["1-06-005-0007"], "codeLabel": "1-06-005-0007", "desc": "METER,WATTHOUR,1 P,2 W 50(100)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0009", "codes": ["1-06-005-0009"], "codeLabel": "1-06-005-0009", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 15(45) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0010", "codes": ["1-06-005-0010"], "codeLabel": "1-06-005-0010", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 30(100) A. ใช้ภายนอก", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0011", "codes": ["1-06-005-0011"], "codeLabel": "1-06-005-0011", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. (สำหรับหม้อแปลง 1 เฟส ของผู้ใช้ไฟ)", "unit": "เครื่อง", "safetyStock": 8}, {"key": "1-06-005-0013", "codes": ["1-06-005-0013"], "codeLabel": "1-06-005-0013", "desc": "METER(E) WATTHOUR 1P 15(45)A O/D W/O ANT", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0019", "codes": ["1-06-005-0019"], "codeLabel": "1-06-005-0019", "desc": "METER E WATTHOUR 1P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 720}, {"key": "1-06-005-0101", "codes": ["1-06-005-0101"], "codeLabel": "1-06-005-0101", "desc": "METER,WATTHOUR,3P,4W 380/220 V.5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0102", "codes": ["1-06-005-0102"], "codeLabel": "1-06-005-0102", "desc": "METER,WATTHOUR,3 P,4 W 380/220 V. 10 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0103", "codes": ["1-06-005-0103"], "codeLabel": "1-06-005-0103", "desc": "METER,WATTHOUR,3P,4 W380/220 V.20(40) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0104", "codes": ["1-06-005-0104"], "codeLabel": "1-06-005-0104", "desc": "METER,WATTHOUR,3P,4W 380/220 V.30(60) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0107", "codes": ["1-06-005-0107"], "codeLabel": "1-06-005-0107", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 15(45) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0108", "codes": ["1-06-005-0108"], "codeLabel": "1-06-005-0108", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 30(100) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0111", "codes": ["1-06-005-0111"], "codeLabel": "1-06-005-0111", "desc": "METER E WATTHOUR 3P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-006-0300", "codes": ["1-06-006-0300"], "codeLabel": "1-06-006-0300", "desc": "DEMAND METER,CUMU.,110 V. 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0301", "codes": ["1-06-006-0301"], "codeLabel": "1-06-006-0301", "desc": "DEMAND METER,CUMU.,380/220 V. 5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0302", "codes": ["1-06-006-0302"], "codeLabel": "1-06-006-0302", "desc": "DEMAND METER,CUMU.,380/220 V. 50 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0304", "codes": ["1-06-006-0304"], "codeLabel": "1-06-006-0304", "desc": "DEMAND METER,CUMU.,110/64 V 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0502|1-06-007-0512", "codes": ["1-06-007-0502", "1-06-007-0512"], "codeLabel": "1-06-007-0502 หรือ 1-06-007-0512", "desc": "มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0507|1-06-007-0514", "codes": ["1-06-007-0507", "1-06-007-0514"], "codeLabel": "1-06-007-0507 หรือ 1-06-007-0514", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-007-0503", "codes": ["1-06-007-0503"], "codeLabel": "1-06-007-0503", "desc": "METER,TOU 3 P 4 W 110/64 V.5 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0509", "codes": ["1-06-007-0509"], "codeLabel": "1-06-007-0509", "desc": "METER, TOU 3-P 4-W 380/220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0510", "codes": ["1-06-007-0510"], "codeLabel": "1-06-007-0510", "desc": "METER, TOU 1-P 2-W 220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0512", "codes": ["1-06-007-0512"], "codeLabel": "1-06-007-0512", "desc": "METER, TOU,3P 3W 110V 5 A (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0514", "codes": ["1-06-007-0514"], "codeLabel": "1-06-007-0514", "desc": "METER, TOU,3P 4W 220/380V 5(6) A(AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0516", "codes": ["1-06-007-0516"], "codeLabel": "1-06-007-0516", "desc": "มิเตอร์ TOU 1 เฟส 2 สาย 220 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0515", "codes": ["1-06-007-0515"], "codeLabel": "1-06-007-0515", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0700", "codes": ["1-06-007-0700"], "codeLabel": "1-06-007-0700", "desc": "METER SMART 1P 2W 230V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0703", "codes": ["1-06-007-0703"], "codeLabel": "1-06-007-0703", "desc": "METER SMART 1P 2W 230V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0706", "codes": ["1-06-007-0706"], "codeLabel": "1-06-007-0706", "desc": "METER SMART 3P 4W 230/400V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0709", "codes": ["1-06-007-0709"], "codeLabel": "1-06-007-0709", "desc": "METER SMART 3P 4W 230/400V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0713", "codes": ["1-06-007-0713"], "codeLabel": "1-06-007-0713", "desc": "METER SMART 3P 4W 230/400V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0717", "codes": ["1-06-007-0717"], "codeLabel": "1-06-007-0717", "desc": "METER SMART 3P 3W 3x110V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0519", "codes": ["1-06-007-0519"], "codeLabel": "1-06-007-0519", "desc": "METER.AMR3P4W 63.5/110V 5A (FUNC)", "unit": "เครื่อง", "safetyStock": 1}, {"key": "1-06-002-0000|1-06-002-0007", "codes": ["1-06-002-0000", "1-06-002-0007"], "codeLabel": "1-06-002-0000 หรือ 1-06-002-0007", "desc": "วีที 1 เฟส ใช้นอกอาคาร เรโช 22,000/110 V. คลาส 0.5,25 วีเอ หรือ 50 วีเอ", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-003-0003", "codes": ["1-06-003-0003"], "codeLabel": "1-06-003-0003", "desc": "ซีที แรงต่ำ 500 V. เรโช 250/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0005", "codes": ["1-06-003-0005"], "codeLabel": "1-06-003-0005", "desc": "ซีที แรงต่ำ 500 V. เรโช 400/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0100", "codes": ["1-06-003-0100"], "codeLabel": "1-06-003-0100", "desc": "ซีที แรงต่ำ 500 V. เรโช 150/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-004-0001|1-06-004-0019", "codes": ["1-06-004-0001", "1-06-004-0019"], "codeLabel": "1-06-004-0001 หรือ 1-06-004-0019", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 10/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 6}, {"key": "1-06-004-0002|1-06-004-0020", "codes": ["1-06-004-0002", "1-06-004-0020"], "codeLabel": "1-06-004-0002 หรือ 1-06-004-0020", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 20/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-004-0003|1-06-004-0021", "codes": ["1-06-004-0003", "1-06-004-0021"], "codeLabel": "1-06-004-0003 หรือ 1-06-004-0021", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 30/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0004|1-06-004-0022", "codes": ["1-06-004-0004", "1-06-004-0022"], "codeLabel": "1-06-004-0004 หรือ 1-06-004-0022", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 50/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0005|1-06-004-0023", "codes": ["1-06-004-0005", "1-06-004-0023"], "codeLabel": "1-06-004-0005 หรือ 1-06-004-0023", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 75/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0006|1-06-004-0024", "codes": ["1-06-004-0006", "1-06-004-0024"], "codeLabel": "1-06-004-0006 หรือ 1-06-004-0024", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 100/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0007|1-06-004-0025", "codes": ["1-06-004-0007", "1-06-004-0025"], "codeLabel": "1-06-004-0007 หรือ 1-06-004-0025", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 150/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0008|1-06-004-0026", "codes": ["1-06-004-0008", "1-06-004-0026"], "codeLabel": "1-06-004-0008 หรือ 1-06-004-0026", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 200/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0009|1-06-004-0027", "codes": ["1-06-004-0009", "1-06-004-0027"], "codeLabel": "1-06-004-0009 หรือ 1-06-004-0027", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 300/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0010|1-06-004-0028", "codes": ["1-06-004-0010", "1-06-004-0028"], "codeLabel": "1-06-004-0010 หรือ 1-06-004-0028", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 400/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0011|1-06-004-0029", "codes": ["1-06-004-0011", "1-06-004-0029"], "codeLabel": "1-06-004-0011 หรือ 1-06-004-0029", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 500/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-004-0017|1-06-004-0030", "codes": ["1-06-004-0017", "1-06-004-0030"], "codeLabel": "1-06-004-0017 หรือ 1-06-004-0030", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 600/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-010-0000", "codes": ["1-06-010-0000"], "codeLabel": "1-06-010-0000", "desc": "CABLE PLATE, SIZE 2X20X20 CM.", "unit": "EA.", "safetyStock": 1100}, {"key": "1-06-010-0001", "codes": ["1-06-010-0001"], "codeLabel": "1-06-010-0001", "desc": "METER PLATE, SIZE 2X20X60 CM.", "unit": "EA.", "safetyStock": 1000}, {"key": "1-06-010-0002", "codes": ["1-06-010-0002"], "codeLabel": "1-06-010-0002", "desc": "METER PLATE, SIZE 2X20X120 CM.", "unit": "EA.", "safetyStock": 100}, {"key": "1-06-010-0006", "codes": ["1-06-010-0006"], "codeLabel": "1-06-010-0006", "desc": "AL CABINET,O/D,FOR 3 P WATTHOUR METER", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0008", "codes": ["1-06-010-0008"], "codeLabel": "1-06-010-0008", "desc": "ST. CABINET,WATTHOUR METER WITH L.T.,CT", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0020", "codes": ["1-06-010-0020"], "codeLabel": "1-06-010-0020", "desc": "AL. CABINET, O/D 3P WATTHOUR&TOU METER", "unit": "EA.", "safetyStock": 60}, {"key": "1-06-010-0019", "codes": ["1-06-010-0019"], "codeLabel": "1-06-010-0019", "desc": "SECURITY SEALS. O/D", "unit": "EA.", "safetyStock": 4000}, {"key": "1-06-010-0021", "codes": ["1-06-010-0021"], "codeLabel": "1-06-010-0021", "desc": "ลวดร้อยตราตะกั่ว", "unit": "m.", "safetyStock": 1000}, {"key": "1-06-010-0022", "codes": ["1-06-010-0022"], "codeLabel": "1-06-010-0022", "desc": "SEALING LEAD FOR WATTHOUR METER (ตะกั่วตีตรา)", "unit": "KG", "safetyStock": 25}, {"key": "1-06-005-0012", "codes": ["1-06-005-0012"], "codeLabel": "1-06-005-0012", "desc": "METER (E) WATTHOUR 1P 5(15)A O/D W/O ANT", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0511", "codes": ["1-06-007-0511"], "codeLabel": "1-06-007-0511", "desc": "GSM/GPRS MODEM,FOR CONNECTING TOU. METER", "unit": "EA", "safetyStock": 10}, {"key": "1-06-007-0513", "codes": ["1-06-007-0513"], "codeLabel": "1-06-007-0513", "desc": "METER, TOU,3P 4W 63.5/110V 5 A (AMR)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0518", "codes": ["1-06-007-0518"], "codeLabel": "1-06-007-0518", "desc": "METER.AMR3P3W110V5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0520", "codes": ["1-06-007-0520"], "codeLabel": "1-06-007-0520", "desc": "METER.AMR 3P4W 220/380V 5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0800", "codes": ["1-06-007-0800"], "codeLabel": "1-06-007-0800", "desc": "METER AMI 3P3W 110V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0802", "codes": ["1-06-007-0802"], "codeLabel": "1-06-007-0802", "desc": "METER AMI 3P4W 230/400V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-008-0001", "codes": ["1-06-008-0001"], "codeLabel": "1-06-008-0001", "desc": "4G/3G MODEM FOR AMI METER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0012", "codes": ["1-06-010-0012"], "codeLabel": "1-06-010-0012", "desc": "PLIERS,FOR METER'S SEALING LEAD", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0014", "codes": ["1-06-010-0014"], "codeLabel": "1-06-010-0014", "desc": "AL PLATE, SIZE 0.5 X 15 X 100 MM.", "unit": "EA", "safetyStock": 1000}, {"key": "1-06-010-0017", "codes": ["1-06-010-0017"], "codeLabel": "1-06-010-0017", "desc": "ST.CABINET,O/D,TOU AMR WITH L.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0023", "codes": ["1-06-010-0023"], "codeLabel": "1-06-010-0023", "desc": "ST. CABINET, O/D, FOR 115kV METERS", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0027", "codes": ["1-06-010-0027"], "codeLabel": "1-06-010-0027", "desc": "CABINET,O/D,AMI WITH H.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0028", "codes": ["1-06-010-0028"], "codeLabel": "1-06-010-0028", "desc": "CABINET,O/D,AMI WITH L.V.CT.", "unit": "EA", "safetyStock": 5}];
+    const SAFETY_STOCK_ITEMS = [{"key": "1-06-005-0001", "codes": ["1-06-005-0001"], "codeLabel": "1-06-005-0001", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0002", "codes": ["1-06-005-0002"], "codeLabel": "1-06-005-0002", "desc": "METER,WATTHOUR,1 P,2 W 10(30)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0003", "codes": ["1-06-005-0003"], "codeLabel": "1-06-005-0003", "desc": "METER,WATTHOUR,1 P,2 W 20(40)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0007", "codes": ["1-06-005-0007"], "codeLabel": "1-06-005-0007", "desc": "METER,WATTHOUR,1 P,2 W 50(100)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0009", "codes": ["1-06-005-0009"], "codeLabel": "1-06-005-0009", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 15(45) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0010", "codes": ["1-06-005-0010"], "codeLabel": "1-06-005-0010", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 30(100) A. ใช้ภายนอก", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0011", "codes": ["1-06-005-0011"], "codeLabel": "1-06-005-0011", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. (สำหรับหม้อแปลง 1 เฟส ของผู้ใช้ไฟ)", "unit": "เครื่อง", "safetyStock": 8}, {"key": "1-06-005-0013", "codes": ["1-06-005-0013"], "codeLabel": "1-06-005-0013", "desc": "METER(E) WATTHOUR 1P 15(45)A O/D W/O ANT", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0019", "codes": ["1-06-005-0019"], "codeLabel": "1-06-005-0019", "desc": "METER E WATTHOUR 1P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 720}, {"key": "1-06-005-0101", "codes": ["1-06-005-0101"], "codeLabel": "1-06-005-0101", "desc": "METER,WATTHOUR,3P,4W 380/220 V.5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0102", "codes": ["1-06-005-0102"], "codeLabel": "1-06-005-0102", "desc": "METER,WATTHOUR,3 P,4 W 380/220 V. 10 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0103", "codes": ["1-06-005-0103"], "codeLabel": "1-06-005-0103", "desc": "METER,WATTHOUR,3P,4 W380/220 V.20(40) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0104", "codes": ["1-06-005-0104"], "codeLabel": "1-06-005-0104", "desc": "METER,WATTHOUR,3P,4W 380/220 V.30(60) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0107", "codes": ["1-06-005-0107"], "codeLabel": "1-06-005-0107", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 15(45) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0108", "codes": ["1-06-005-0108"], "codeLabel": "1-06-005-0108", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 30(100) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0111", "codes": ["1-06-005-0111"], "codeLabel": "1-06-005-0111", "desc": "METER E WATTHOUR 3P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-006-0300", "codes": ["1-06-006-0300"], "codeLabel": "1-06-006-0300", "desc": "DEMAND METER,CUMU.,110 V. 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0301", "codes": ["1-06-006-0301"], "codeLabel": "1-06-006-0301", "desc": "DEMAND METER,CUMU.,380/220 V. 5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0302", "codes": ["1-06-006-0302"], "codeLabel": "1-06-006-0302", "desc": "DEMAND METER,CUMU.,380/220 V. 50 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0304", "codes": ["1-06-006-0304"], "codeLabel": "1-06-006-0304", "desc": "DEMAND METER,CUMU.,110/64 V 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0502|1-06-007-0512", "codes": ["1-06-007-0502", "1-06-007-0512"], "codeLabel": "1-06-007-0512", "desc": "มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0507|1-06-007-0514", "codes": ["1-06-007-0507", "1-06-007-0514"], "codeLabel": "1-06-007-0514", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-007-0503", "codes": ["1-06-007-0503"], "codeLabel": "1-06-007-0503", "desc": "METER,TOU 3 P 4 W 110/64 V.5 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0509", "codes": ["1-06-007-0509"], "codeLabel": "1-06-007-0509", "desc": "METER, TOU 3-P 4-W 380/220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0510", "codes": ["1-06-007-0510"], "codeLabel": "1-06-007-0510", "desc": "METER, TOU 1-P 2-W 220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0512", "codes": ["1-06-007-0512"], "codeLabel": "1-06-007-0512", "desc": "METER, TOU,3P 3W 110V 5 A (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0514", "codes": ["1-06-007-0514"], "codeLabel": "1-06-007-0514", "desc": "METER, TOU,3P 4W 220/380V 5(6) A(AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0516", "codes": ["1-06-007-0516"], "codeLabel": "1-06-007-0516", "desc": "มิเตอร์ TOU 1 เฟส 2 สาย 220 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0515", "codes": ["1-06-007-0515"], "codeLabel": "1-06-007-0515", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0700", "codes": ["1-06-007-0700"], "codeLabel": "1-06-007-0700", "desc": "METER SMART 1P 2W 230V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0703", "codes": ["1-06-007-0703"], "codeLabel": "1-06-007-0703", "desc": "METER SMART 1P 2W 230V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0706", "codes": ["1-06-007-0706"], "codeLabel": "1-06-007-0706", "desc": "METER SMART 3P 4W 230/400V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0709", "codes": ["1-06-007-0709"], "codeLabel": "1-06-007-0709", "desc": "METER SMART 3P 4W 230/400V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0713", "codes": ["1-06-007-0713"], "codeLabel": "1-06-007-0713", "desc": "METER SMART 3P 4W 230/400V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0717", "codes": ["1-06-007-0717"], "codeLabel": "1-06-007-0717", "desc": "METER SMART 3P 3W 3x110V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0519", "codes": ["1-06-007-0519"], "codeLabel": "1-06-007-0519", "desc": "METER.AMR3P4W 63.5/110V 5A (FUNC)", "unit": "เครื่อง", "safetyStock": 1}, {"key": "1-06-002-0000|1-06-002-0007", "codes": ["1-06-002-0000", "1-06-002-0007"], "codeLabel": "1-06-002-0007", "desc": "วีที 1 เฟส ใช้นอกอาคาร เรโช 22,000/110 V. คลาส 0.5,25 วีเอ หรือ 50 วีเอ", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-003-0003", "codes": ["1-06-003-0003"], "codeLabel": "1-06-003-0003", "desc": "ซีที แรงต่ำ 500 V. เรโช 250/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0005", "codes": ["1-06-003-0005"], "codeLabel": "1-06-003-0005", "desc": "ซีที แรงต่ำ 500 V. เรโช 400/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0100", "codes": ["1-06-003-0100"], "codeLabel": "1-06-003-0100", "desc": "ซีที แรงต่ำ 500 V. เรโช 150/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-004-0001|1-06-004-0019", "codes": ["1-06-004-0001", "1-06-004-0019"], "codeLabel": "1-06-004-0019", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 10/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 6}, {"key": "1-06-004-0002|1-06-004-0020", "codes": ["1-06-004-0002", "1-06-004-0020"], "codeLabel": "1-06-004-0020", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 20/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-004-0003|1-06-004-0021", "codes": ["1-06-004-0003", "1-06-004-0021"], "codeLabel": "1-06-004-0021", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 30/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0004|1-06-004-0022", "codes": ["1-06-004-0004", "1-06-004-0022"], "codeLabel": "1-06-004-0022", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 50/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0005|1-06-004-0023", "codes": ["1-06-004-0005", "1-06-004-0023"], "codeLabel": "1-06-004-0023", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 75/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0006|1-06-004-0024", "codes": ["1-06-004-0006", "1-06-004-0024"], "codeLabel": "1-06-004-0024", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 100/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0007|1-06-004-0025", "codes": ["1-06-004-0007", "1-06-004-0025"], "codeLabel": "1-06-004-0025", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 150/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0008|1-06-004-0026", "codes": ["1-06-004-0008", "1-06-004-0026"], "codeLabel": "1-06-004-0026", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 200/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0009|1-06-004-0027", "codes": ["1-06-004-0009", "1-06-004-0027"], "codeLabel": "1-06-004-0027", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 300/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0010|1-06-004-0028", "codes": ["1-06-004-0010", "1-06-004-0028"], "codeLabel": "1-06-004-0028", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 400/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0011|1-06-004-0029", "codes": ["1-06-004-0011", "1-06-004-0029"], "codeLabel": "1-06-004-0029", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 500/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-004-0017|1-06-004-0030", "codes": ["1-06-004-0017", "1-06-004-0030"], "codeLabel": "1-06-004-0030", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 600/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-010-0000", "codes": ["1-06-010-0000"], "codeLabel": "1-06-010-0000", "desc": "CABLE PLATE, SIZE 2X20X20 CM.", "unit": "EA.", "safetyStock": 1100}, {"key": "1-06-010-0001", "codes": ["1-06-010-0001"], "codeLabel": "1-06-010-0001", "desc": "METER PLATE, SIZE 2X20X60 CM.", "unit": "EA.", "safetyStock": 1000}, {"key": "1-06-010-0002", "codes": ["1-06-010-0002"], "codeLabel": "1-06-010-0002", "desc": "METER PLATE, SIZE 2X20X120 CM.", "unit": "EA.", "safetyStock": 100}, {"key": "1-06-010-0006", "codes": ["1-06-010-0006"], "codeLabel": "1-06-010-0006", "desc": "AL CABINET,O/D,FOR 3 P WATTHOUR METER", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0008", "codes": ["1-06-010-0008"], "codeLabel": "1-06-010-0008", "desc": "ST. CABINET,WATTHOUR METER WITH L.T.,CT", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0020", "codes": ["1-06-010-0020"], "codeLabel": "1-06-010-0020", "desc": "AL. CABINET, O/D 3P WATTHOUR&TOU METER", "unit": "EA.", "safetyStock": 60}, {"key": "1-06-010-0019", "codes": ["1-06-010-0019"], "codeLabel": "1-06-010-0019", "desc": "SECURITY SEALS. O/D", "unit": "EA.", "safetyStock": 4000}, {"key": "1-06-010-0021", "codes": ["1-06-010-0021"], "codeLabel": "1-06-010-0021", "desc": "ลวดร้อยตราตะกั่ว", "unit": "m.", "safetyStock": 1000}, {"key": "1-06-010-0022", "codes": ["1-06-010-0022"], "codeLabel": "1-06-010-0022", "desc": "SEALING LEAD FOR WATTHOUR METER (ตะกั่วตีตรา)", "unit": "KG", "safetyStock": 25}, {"key": "1-06-005-0012", "codes": ["1-06-005-0012"], "codeLabel": "1-06-005-0012", "desc": "METER (E) WATTHOUR 1P 5(15)A O/D W/O ANT", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0511", "codes": ["1-06-007-0511"], "codeLabel": "1-06-007-0511", "desc": "GSM/GPRS MODEM,FOR CONNECTING TOU. METER", "unit": "EA", "safetyStock": 10}, {"key": "1-06-007-0513", "codes": ["1-06-007-0513"], "codeLabel": "1-06-007-0513", "desc": "METER, TOU,3P 4W 63.5/110V 5 A (AMR)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0518", "codes": ["1-06-007-0518"], "codeLabel": "1-06-007-0518", "desc": "METER.AMR3P3W110V5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0520", "codes": ["1-06-007-0520"], "codeLabel": "1-06-007-0520", "desc": "METER.AMR 3P4W 220/380V 5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0800", "codes": ["1-06-007-0800"], "codeLabel": "1-06-007-0800", "desc": "METER AMI 3P3W 110V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0802", "codes": ["1-06-007-0802"], "codeLabel": "1-06-007-0802", "desc": "METER AMI 3P4W 230/400V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-008-0001", "codes": ["1-06-008-0001"], "codeLabel": "1-06-008-0001", "desc": "4G/3G MODEM FOR AMI METER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0012", "codes": ["1-06-010-0012"], "codeLabel": "1-06-010-0012", "desc": "PLIERS,FOR METER'S SEALING LEAD", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0014", "codes": ["1-06-010-0014"], "codeLabel": "1-06-010-0014", "desc": "AL PLATE, SIZE 0.5 X 15 X 100 MM.", "unit": "EA", "safetyStock": 1000}, {"key": "1-06-010-0017", "codes": ["1-06-010-0017"], "codeLabel": "1-06-010-0017", "desc": "ST.CABINET,O/D,TOU AMR WITH L.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0023", "codes": ["1-06-010-0023"], "codeLabel": "1-06-010-0023", "desc": "ST. CABINET, O/D, FOR 115kV METERS", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0027", "codes": ["1-06-010-0027"], "codeLabel": "1-06-010-0027", "desc": "CABINET,O/D,AMI WITH H.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0028", "codes": ["1-06-010-0028"], "codeLabel": "1-06-010-0028", "desc": "CABINET,O/D,AMI WITH L.V.CT.", "unit": "EA", "safetyStock": 5}];
     let SAFETY_SELECTED = new Set();
     let SAFETY_REQ_QTY = {};
     let SAFETY_INIT_DONE = false;
@@ -1391,7 +1418,7 @@
     }
 
     function getFilteredDamagedItems() {
-      const q = normalizeBarcode((document.getElementById('damagedQuery') || {}).value || '').toLowerCase();
+      const q = normalizeSearchQuery((document.getElementById('damagedQuery') || {}).value || '');
       const symFilter = (document.getElementById('damagedSymptomFilter') || {}).value || '';
       const matFilter = (document.getElementById('damagedMatFilter') || {}).value || '';
       const latestTxMap = LATEST_TX_MAP || {};
@@ -1430,8 +1457,8 @@
         if (symFilter && item.symptom !== symFilter) return false;
         if (matFilter && item.material !== matFilter) return false;
         if (q) {
-          const hay = `${item.serial} ${item.material} ${item.desc} ${item.symptom} ${item.sapRef} ${item.txBy} ${item.cleanNote} ${item.txTime}`.toLowerCase();
-          if (!hay.includes(q)) return false;
+          const hay = `${item.serial} ${item.material} ${item.desc} ${item.symptom} ${item.sapRef} ${item.txBy} ${item.cleanNote} ${item.txTime}`;
+          if (!matchesSmartQuery(hay, q)) return false;
         }
         return true;
       });
@@ -1630,12 +1657,12 @@
       }
 
       const mode = (document.getElementById('safetyFilterMode') || {}).value || 'alert';
-      const q = ((document.getElementById('safetySearchInput') || {}).value || '').trim().toLowerCase();
+      const q = normalizeSearchQuery((document.getElementById('safetySearchInput') || {}).value || '');
 
       const filtered = allRows.filter(r => {
         if (mode === 'alert' && !r.isAlert) return false;
         if (mode === 'selected' && !SAFETY_SELECTED.has(r.key)) return false;
-        if (q && !(r.codeLabel + ' ' + r.desc).toLowerCase().includes(q)) return false;
+        if (q && !matchesSmartQuery(r.codeLabel + ' ' + (r.codes || []).join(' ') + ' ' + r.desc, q)) return false;
         return true;
       });
 
@@ -1726,10 +1753,10 @@
     function selectAllSafetyVisible() {
       const allRows = computeSafetyStockRows();
       const mode = (document.getElementById('safetyFilterMode') || {}).value || 'alert';
-      const q = ((document.getElementById('safetySearchInput') || {}).value || '').trim().toLowerCase();
+      const q = normalizeSearchQuery((document.getElementById('safetySearchInput') || {}).value || '');
       allRows.forEach(r => {
         if (mode === 'alert' && !r.isAlert) return;
-        if (q && !(r.codeLabel + ' ' + r.desc).toLowerCase().includes(q)) return;
+        if (q && !matchesSmartQuery(r.codeLabel + ' ' + (r.codes || []).join(' ') + ' ' + r.desc, q)) return;
         SAFETY_SELECTED.add(r.key);
       });
       renderSafetyStockTable(false);
@@ -1749,6 +1776,57 @@
           reqQty: SAFETY_REQ_QTY[r.key] !== undefined ? Number(SAFETY_REQ_QTY[r.key]) : r.suggestedQty
         }))
         .filter(r => r.reqQty > 0);
+    }
+
+    function formatRequesterLabel(u) {
+      if (!u) return '';
+      const name = String(u.name || '').trim();
+      const uid = String(u.userId || '').trim();
+      if (name && uid) return `(${name}) ${uid}`;
+      return name ? `(${name})` : uid;
+    }
+
+    function populateSafetyRequesterUsers(forceDefaultCurrent) {
+      const sel = document.getElementById('safetyReqRequesterSelect');
+      const inp = document.getElementById('safetyReqRequester');
+      if (!sel || !inp) return;
+
+      const curLabel = CURRENT_USER ? formatRequesterLabel(CURRENT_USER) : '';
+      const rawUsers = (APP_DATA && Array.isArray(APP_DATA.users) && APP_DATA.users.length)
+        ? APP_DATA.users
+        : (CURRENT_USER ? [CURRENT_USER] : []);
+
+      // ตรวจสอบให้แน่ใจว่ามีผู้ล็อกอินปัจจุบันอยู่ในรายการด้วย
+      const usersList = [...rawUsers];
+      if (CURRENT_USER && !usersList.some(u => String(u.userId || '').toUpperCase() === String(CURRENT_USER.userId || '').toUpperCase())) {
+        usersList.unshift(CURRENT_USER);
+      }
+
+      const prevSel = sel.value;
+      sel.innerHTML = usersList.map(u => {
+        const lbl = formatRequesterLabel(u);
+        const roleTag = u.role ? ` — ${u.role}` : '';
+        return `<option value="${esc(lbl)}">${esc(lbl)}${esc(roleTag)}</option>`;
+      }).join('');
+
+      if (forceDefaultCurrent || !inp.value.trim()) {
+        if (curLabel) {
+          sel.value = curLabel;
+          inp.value = curLabel;
+        }
+      } else if (prevSel && usersList.some(u => formatRequesterLabel(u) === prevSel)) {
+        sel.value = prevSel;
+      } else if (curLabel && usersList.some(u => formatRequesterLabel(u) === curLabel)) {
+        sel.value = curLabel;
+      }
+    }
+
+    function onSafetyRequesterSelectChange() {
+      const sel = document.getElementById('safetyReqRequesterSelect');
+      const inp = document.getElementById('safetyReqRequester');
+      if (sel && inp && sel.value) {
+        inp.value = sel.value;
+      }
     }
 
     function toThaiDigits(val) {
@@ -1789,7 +1867,7 @@
       const deliveryNo = toThaiDigits(((document.getElementById('safetyReqDeliveryNo') || {}).value || '').trim());
       const jobName = toThaiDigits(((document.getElementById('safetyReqJobName') || {}).value || 'ติดตั้งใช้งาน กฟส.นครชัยศรี').trim());
       const note = toThaiDigits(((document.getElementById('safetyReqNote') || {}).value || '').trim());
-      const requesterLine = toThaiDigits(((document.getElementById('safetyReqRequester') || {}).value || '(นายมานะ มาหอม) 506495').trim());
+      const requesterLine = toThaiDigits(((document.getElementById('safetyReqRequester') || {}).value || formatRequesterLabel(CURRENT_USER) || '(....................................)').trim());
       const inspectorPos = toThaiDigits(((document.getElementById('safetyReqInspectorPos') || {}).value || 'หผ.มต.').trim());
       const approverName = toThaiDigits(((document.getElementById('safetyReqApproverName') || {}).value || 'นายศาศวัต ควรประกอบกิจ').trim());
       const approverPos = toThaiDigits(((document.getElementById('safetyReqApproverPos') || {}).value || 'ชจก.(ท) ปฏิบัติงานแทน ผจก.กฟส.นครชัยศรี').trim());
@@ -1805,7 +1883,8 @@
         for (let r = 0; r < ROWS_PER_PAGE; r++) {
           const item = pageItems[r];
           if (item) {
-            const cleanCode = toThaiDigits(String(item.codeLabel || '').replace(/-/g, ''));
+            const primaryCode = (item.codes && item.codes.length) ? item.codes[item.codes.length - 1] : String(item.codeLabel || '').split('หรือ').pop().trim();
+            const cleanCode = toThaiDigits(String(primaryCode).replace(/-/g, ''));
             const qtyThai = toThaiDigits(Number(item.reqQty || 0).toLocaleString());
             const unitThai = esc(item.unit || 'เครื่อง');
             const descThai = esc(toThaiDigits(item.desc || ''));
@@ -1858,10 +1937,10 @@
           <table class="req-table">
             <thead>
               <tr>
-                <th style="width:16%;">รหัสอุปกรณ์</th>
+                <th style="width:18%;">รหัสอุปกรณ์</th>
                 <th style="width:9%;">จำนวน</th>
                 <th style="width:9%;">หน่วย</th>
-                <th style="width:53%;">รายการ</th>
+                <th style="width:51%;">รายการ</th>
                 <th style="width:13%;">หมายเหตุ</th>
               </tr>
             </thead>
@@ -2030,6 +2109,7 @@
             text-overflow: ellipsis;
           }
           .c-code, .c-qty, .c-unit { text-align: center; }
+          .c-code { overflow: visible !important; text-overflow: clip !important; }
           .c-desc { text-align: left; }
           .c-note { text-align: left; font-size: 13px; }
           .requester-box {
@@ -2236,8 +2316,8 @@
     }
 
     function renderSearchTable() {
-      const qRaw = normalizeBarcode(document.getElementById('searchQuery').value);
-      const q = qRaw.toLowerCase();
+      const qRaw = normalizeSearchQuery(document.getElementById('searchQuery').value);
+      const q = qRaw;
       const stFilter = document.getElementById('searchStatusFilter').value;
       const latestTxMap = LATEST_TX_MAP;
 
@@ -2250,7 +2330,7 @@
         const tx = latestTxMap[m.serial];
         if (q) {
           const txHay = tx ? ` ${tx.txType} ${tx.jobType} ${tx.sapRef} ${tx.requester} ${tx.note} ${tx.timestamp}` : '';
-          if (!(m.serial + ' ' + m.material + ' ' + m.desc + txHay).toLowerCase().includes(q)) return;
+          if (!matchesSmartQuery(m.serial + ' ' + m.material + ' ' + m.desc + txHay, q)) return;
         }
         seenSerials.add(m.serial);
         combined.push({ ...m, sourceDb: 'MASTER', _tx: tx });
@@ -2263,7 +2343,7 @@
           const tx = d.latestTx || latestTxMap[d.serial];
           if (q) {
             const txHay = tx ? ` ${tx.txType} ${tx.jobType} ${tx.sapRef} ${tx.requester} ${tx.note} ${tx.timestamp}` : '';
-            if (!(d.serial + ' ' + d.material + ' ' + d.desc + txHay).toLowerCase().includes(q)) return;
+            if (!matchesSmartQuery(d.serial + ' ' + d.material + ' ' + d.desc + txHay, q)) return;
           }
           seenSerials.add(d.serial);
           combined.push({ ...d, sourceDb: 'DISPOSAL', _tx: tx });
@@ -3287,11 +3367,11 @@
     }
 
     function renderDisposalTable() {
-      const q = (document.getElementById('dispFilter').value || '').trim().toLowerCase();
+      const q = normalizeSearchQuery((document.getElementById('dispFilter') || {}).value || '');
       const list = (APP_DATA.meters || []).filter(m => {
         if (m.status !== 'รอจำหน่าย') return false;
         if (!q) return true;
-        return (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q);
+        return matchesSmartQuery(m.serial + ' ' + m.material + ' ' + m.desc, q);
       });
 
       document.getElementById('disposalBody').innerHTML = list.length ? list.map(m => `
@@ -3313,8 +3393,8 @@
     }
 
     function toggleSelectAllDisposal() {
-      const q = (document.getElementById('dispFilter').value || '').trim().toLowerCase();
-      const list = (APP_DATA.meters || []).filter(m => m.status === 'รอจำหน่าย' && (!q || (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q)));
+      const q = normalizeSearchQuery((document.getElementById('dispFilter') || {}).value || '');
+      const list = (APP_DATA.meters || []).filter(m => m.status === 'รอจำหน่าย' && (!q || matchesSmartQuery(m.serial + ' ' + m.material + ' ' + m.desc, q)));
       const allSelected = list.length > 0 && list.every(m => SELECTED_DISPOSAL.has(m.serial));
       list.forEach(m => allSelected ? SELECTED_DISPOSAL.delete(m.serial) : SELECTED_DISPOSAL.add(m.serial));
       renderDisposalTable();
@@ -3419,7 +3499,7 @@
     }
 
     function searchHistoryOnServer() {
-      const q = normalizeBarcode((document.getElementById('histSearchQuery') || {}).value || '');
+      const q = normalizeSearchQuery((document.getElementById('histSearchQuery') || {}).value || '');
       const txType = (document.getElementById('histTypeFilter') || {}).value || '';
       const status = (document.getElementById('histStatusFilter') || {}).value || '';
       const dateFrom = (document.getElementById('histDateFrom') || {}).value || '';
@@ -3450,7 +3530,7 @@
       const dfEl = document.getElementById('histDateFrom');
       const dtEl = document.getElementById('histDateTo');
 
-      const q = normalizeBarcode(qEl ? qEl.value : '').toLowerCase();
+      const q = normalizeSearchQuery(qEl ? qEl.value : '');
       const typeF = tEl ? tEl.value : '';
       const statusF = sEl ? sEl.value : '';
       const dateFrom = dfEl ? dfEl.value : '';
@@ -3470,8 +3550,8 @@
         const hay = [
           t.timestamp, t.txId, t.txType, t.serial, t.material,
           t.desc, t.sapRef, t.jobType, t.requester, t.approver, t.status, t.note
-        ].join(' ').toLowerCase();
-        return hay.includes(q);
+        ].join(' ');
+        return matchesSmartQuery(hay, q);
       });
 
       const countEl = document.getElementById('histCount');
