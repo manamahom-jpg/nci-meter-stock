@@ -114,7 +114,8 @@
 
     /* KPI Grid */
     .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 10px; margin-bottom: 14px; }
-    .kpi-card { background: var(--card); border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .kpi-card { cursor: pointer; transition: transform .15s ease, box-shadow .15s ease;  background: var(--card); border-radius: 12px; padding: 14px 16px; border: 1px solid var(--border); box-shadow: 0 1px 3px rgba(0,0,0,.04); }
+    .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(116, 4, 95, .14); }
     .kpi-label { font-size: 12px; color: var(--muted); font-weight: 600; margin-bottom: 6px; }
     .kpi-val { font-size: 24px; font-weight: 800; color: var(--text); }
     .kpi-val.c-ok { color: var(--ok); }
@@ -234,17 +235,19 @@
     <div class="container">
       <!-- KPI BAR (เฉพาะเจ้าหน้าที่คลัง) -->
       <div id="kpiSection" class="kpi-grid hidden">
-        <div class="kpi-card"><div class="kpi-label">ทั้งหมด</div><div id="kpiTotal" class="kpi-val">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">พร้อมจ่าย (01,02)</div><div id="kpiAvail" class="kpi-val c-ok">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">รอจ่าย</div><div id="kpiPending" class="kpi-val c-warn">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">จ่ายแล้ว</div><div id="kpiIssued" class="kpi-val c-purple">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">ชำรุด</div><div id="kpiDamaged" class="kpi-val c-err">0</div></div>
-        <div class="kpi-card"><div class="kpi-label">รอจำหน่าย (07)</div><div id="kpiDisposal" class="kpi-val">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อดูสต็อกทั้งหมด" onclick="jumpToKpi('ALL')"><div class="kpi-label">ทั้งหมด</div><div id="kpiTotal" class="kpi-val">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อดูมิเตอร์พร้อมจ่าย" onclick="jumpToKpi('พร้อมจ่าย')"><div class="kpi-label">พร้อมจ่าย (01,02)</div><div id="kpiAvail" class="kpi-val c-ok">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อไปหน้ารายการรอจ่าย" onclick="jumpToKpi('รอจ่าย')"><div class="kpi-label">รอจ่าย</div><div id="kpiPending" class="kpi-val c-warn">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อดูรายการมิเตอร์จ่ายแล้ว" onclick="jumpToKpi('จ่ายแล้ว')"><div class="kpi-label">จ่ายแล้ว</div><div id="kpiIssued" class="kpi-val c-purple">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อดูรายการมิเตอร์ชำรุด" onclick="jumpToKpi('ชำรุด')"><div class="kpi-label">ชำรุด</div><div id="kpiDamaged" class="kpi-val c-err">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อไปหน้ารอจำหน่าย / จำหน่าย" onclick="jumpToKpi('รอจำหน่าย')"><div class="kpi-label">รอจำหน่าย (07)</div><div id="kpiDisposal" class="kpi-val">0</div></div>
+        <div class="kpi-card" title="คลิกเพื่อดูแจ้งเตือน Safety Stock และสร้างใบเบิก" style="border:1.5px solid #fca5a5;background:#fff5f5;" onclick="jumpToSafetyStock()"><div class="kpi-label" style="color:var(--err);">แจ้งเตือน Safety Stock (≤90%)</div><div id="kpiSafetyAlert" class="kpi-val c-err">0</div></div>
       </div>
 
       <!-- NAVIGATION TABS -->
       <div class="tabs">
         <button id="tabBtn-dashboard" class="tab-btn staff-only" onclick="switchTab('dashboard')">แดชบอร์ด</button>
+        <button id="tabBtn-safetystock" class="tab-btn staff-only" onclick="switchTab('safetystock')">Safety Stock / ใบเบิก (<span id="badgeSafety">0</span>)</button>
         <button id="tabBtn-search" class="tab-btn" onclick="switchTab('search')">ค้นหาสต็อก</button>
         <button id="tabBtn-receive" class="tab-btn staff-only" onclick="switchTab('receive')">รับเข้าพัสดุ</button>
         <button id="tabBtn-tx" class="tab-btn" onclick="switchTab('tx')">ขอเบิก / บันทึกคลัง</button>
@@ -256,6 +259,29 @@
 
       <!-- ========== TAB 1: DASHBOARD (STAFF ONLY) ========== -->
       <section id="tab-dashboard" class="tab-pane hidden">
+        <!-- สรุป Safety Stock แบบกระชับในหน้าแดชบอร์ด -->
+        <div class="card" style="border-left:5px solid var(--err);padding:14px 18px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+            <div>
+              <div style="font-weight:700;font-size:15px;color:var(--pea-purple-dark);margin-bottom:4px;">สรุปสถานะ Safety Stock (เกณฑ์แจ้งเตือนลดลง ≥ 10%)</div>
+              <div id="dashSafetySummary" style="font-size:13px;"></div>
+            </div>
+            <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('safetystock')">จัดการ & สร้างใบเบิกพัสดุ →</button>
+          </div>
+        </div>
+
+        <!-- กราฟสรุป Safety Stock สำหรับผู้บริหาร -->
+        <div class="charts-grid" style="grid-template-columns:minmax(260px,1fr) minmax(360px,2fr);">
+          <div class="chart-box" style="height:320px;">
+            <h4>ภาพรวมสถานะ Safety Stock (75 รายการ)</h4>
+            <div class="chart-canvas-wrap"><canvas id="chartSafetyStatus"></canvas></div>
+          </div>
+          <div class="chart-box" style="height:320px;">
+            <h4>Top 10 พัสดุที่ควรเบิกเติมด่วน (คงเหลือ vs Safety Stock)</h4>
+            <div class="chart-canvas-wrap"><canvas id="chartSafetyTopRisk"></canvas></div>
+          </div>
+        </div>
+
         <div class="charts-grid">
           <div class="chart-box">
             <h4>สัดส่วนสถานะคลังย่อย</h4>
@@ -286,6 +312,160 @@
         </div>
       </section>
 
+      <!-- ========== TAB 1.5: SAFETY STOCK & AUTO REQUISITION (STAFF ONLY) ========== -->
+      <section id="tab-safetystock" class="tab-pane hidden">
+        <!-- แจ้งเตือน Safety Stock ลดลง >= 10% และสร้างใบเบิกอัตโนมัติ -->
+        <div id="safetyStockCard" class="card" style="border-left:5px solid var(--err);">
+          <div class="card-title" style="flex-wrap:wrap;gap:8px;">
+            <span>🚨 แจ้งเตือน Safety Stock (ลดลง ≥ 10% / คงเหลือ ≤ 90%) & สร้างใบเบิกพัสดุอัตโนมัติ</span>
+            <div class="flex-row" style="flex-wrap:wrap;gap:6px;">
+              <button type="button" class="btn btn-light btn-sm" onclick="selectSafetyAlertsOnly()">ติ๊กเฉพาะรายการแจ้งเตือน</button>
+              <button type="button" class="btn btn-light btn-sm" onclick="selectAllSafetyVisible()">ติ๊กทั้งหมดที่แสดง</button>
+              <button type="button" class="btn btn-light btn-sm" onclick="clearSafetySelection()">ล้างการเลือก</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="printSafetyRequisition()">🖨️ สร้างใบเบิกพัสดุ (<span id="safetySelectedCount">0</span>)</button>
+              <button type="button" class="btn btn-ok btn-sm" onclick="exportSafetyRequisitionCsv()">📥 ส่งออก CSV</button>
+            </div>
+          </div>
+
+          <div id="safetySummaryBar" style="font-size:13px;margin-bottom:10px;"></div>
+
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>กรองรายการ</label>
+              <select id="safetyFilterMode" onchange="renderSafetyStockTable(false)">
+                <option value="alert">เฉพาะรายการแจ้งเตือน (ลดลง ≥ 10% จาก Safety Stock)</option>
+                <option value="all">แสดงทุกอุปกรณ์ในเกณฑ์ Safety Stock (75 รายการ)</option>
+                <option value="selected">เฉพาะรายการที่ติ๊กเลือกเพื่อเบิก</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ค้นหารหัสพัสดุ / คำอธิบาย</label>
+              <input id="safetySearchInput" type="text" placeholder="พิมพ์รหัสพัสดุหรือชื่ออุปกรณ์..." oninput="renderSafetyStockTable(false)" />
+            </div>
+            <div class="field">
+              <label>เลขที่ใบเบิก (เว้นว่างเพื่อขีดเส้นประ)</label>
+              <input id="safetyReqDocNo" type="text" placeholder="เช่น ๑๒๓/๒๕๖๙ (เว้นว่าง = ........../๒๕๖๙)" />
+            </div>
+            <div class="field">
+              <label>ชื่องาน (สำหรับใช้งาน)</label>
+              <input id="safetyReqJobName" type="text" value="ติดตั้งใช้งาน กฟส.นครชัยศรี" />
+            </div>
+          </div>
+
+          <details class="mb-2" style="background:#f9fafb;border:1px solid var(--border);border-radius:8px;padding:8px 12px;">
+            <summary style="cursor:pointer;font-size:13px;font-weight:700;color:var(--pea-purple-dark);">ตั้งค่าข้อมูลหัวใบเบิกและผู้ลงนาม (ค่าเริ่มต้นตามแบบฟอร์ม กฟส.นครชัยศรี)</summary>
+            <div class="form-grid" style="margin-top:10px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));">
+              <div class="field">
+                <label>กอง / เขต</label>
+                <input id="safetyReqRegion" type="text" value="ก.3" />
+              </div>
+              <div class="field">
+                <label>แผนก</label>
+                <input id="safetyReqDept" type="text" value="แผนกมิเตอร์และหม้อแปลง 1004" />
+              </div>
+              <div class="field">
+                <label>หน่วยงาน / กฟส.</label>
+                <input id="safetyReqOffice" type="text" value="กฟส.นครชัยศรี" />
+              </div>
+              <div class="field">
+                <label>ใบส่งของเลขที่ (ถ้ามี)</label>
+                <input id="safetyReqDeliveryNo" type="text" placeholder="เว้นว่างได้" />
+              </div>
+              <div class="field">
+                <label>ลงวันที่</label>
+                <input id="safetyReqDate" type="date" />
+              </div>
+              <div class="field">
+                <label>หมายเหตุ (แสดงในช่องหมายเหตุรายการแรก)</label>
+                <input id="safetyReqNote" type="text" placeholder="เว้นว่างได้" />
+              </div>
+              <div class="field">
+                <label>ชื่อผู้เบิก (และรหัสพนักงาน)</label>
+                <input id="safetyReqRequester" type="text" value="(นายมานะ มาหอม) 506495" />
+              </div>
+              <div class="field">
+                <label>ตำแหน่งผู้ตรวจ (ต่อท้ายเส้นประ)</label>
+                <input id="safetyReqInspectorPos" type="text" value="หผ.มต." />
+              </div>
+              <div class="field">
+                <label>ชื่อผู้อนุมัติ</label>
+                <input id="safetyReqApproverName" type="text" value="นายศาศวัต ควรประกอบกิจ" />
+              </div>
+              <div class="field">
+                <label>ตำแหน่งผู้อนุมัติ</label>
+                <input id="safetyReqApproverPos" type="text" value="ชจก.(ท) ปฏิบัติงานแทน ผจก.กฟส.นครชัยศรี" />
+              </div>
+            </div>
+          </details>
+
+          <div class="table-wrap" style="max-height:380px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลือก</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>คงเหลือปัจจุบัน</th>
+                  <th>Safety Stock</th><th>เกณฑ์เตือน (90%)</th><th>สถานะ / % คงเหลือ</th>
+                  <th style="min-width:120px;">จำนวนขอเบิก (แก้ไขได้)</th><th>หน่วย</th>
+                </tr>
+              </thead>
+              <tbody id="safetyStockBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ========== HIDDEN LINKED VIEW: DAMAGED METERS (STAFF ONLY, NO NAV TAB) ========== -->
+      <section id="tab-damaged" class="tab-pane hidden">
+        <div class="card" style="border-left:5px solid var(--err);">
+          <div class="card-title" style="flex-wrap:wrap;gap:8px;">
+            <span>🔧 รายการมิเตอร์ / อุปกรณ์ชำรุด <span id="damagedTotalBadge" class="badge b-err" style="margin-left:6px;">0 เครื่อง</span></span>
+            <div class="flex-row" style="gap:6px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-light btn-sm" onclick="switchTab('dashboard')">← กลับแดชบอร์ด</button>
+              <button type="button" class="btn btn-light btn-sm" onclick="exportDamagedCsv()">ส่งออก CSV</button>
+              <button type="button" class="btn btn-primary btn-sm" onclick="switchTab('disposal')">ไปหน้ารอจำหน่าย →</button>
+            </div>
+          </div>
+
+          <div id="damagedSymptomSummary" class="flex-row mb-2" style="flex-wrap:wrap;gap:6px;"></div>
+
+          <div class="form-grid mb-2" style="grid-template-columns:repeat(auto-fit,minmax(220px,1fr));">
+            <div class="field">
+              <label>ค้นหาเลขที่ผลิตภัณฑ์ / รหัสพัสดุ / ใบงาน / ผู้บันทึก</label>
+              <div class="input-with-scan">
+                <input id="damagedQuery" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์ค้นหา..." oninput="renderDamagedTable()" />
+                <button type="button" class="btn btn-primary" onclick="openScanner('damagedQuery', 'สแกนค้นหามิเตอร์ชำรุด')">สแกน QR</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>กรองตามอาการชำรุด</label>
+              <select id="damagedSymptomFilter" onchange="renderDamagedTable()">
+                <option value="">-- ทุกอาการชำรุด --</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>กรองตามรหัสพัสดุ</label>
+              <select id="damagedMatFilter" onchange="renderDamagedTable()">
+                <option value="">-- ทุกรหัสพัสดุ --</option>
+              </select>
+            </div>
+          </div>
+
+          <div id="damagedCount" style="font-size:12.5px;color:var(--muted);margin-bottom:8px;"></div>
+          <div class="table-wrap" style="max-height:520px;">
+            <table>
+              <thead>
+                <tr>
+                  <th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th>
+                  <th>อาการชำรุด</th><th>วันที่รับเข้า / ผู้บันทึก</th>
+                  <th>ใบงาน / หน่วย (kWh) / หมายเหตุ</th><th>จัดการ</th>
+                </tr>
+              </thead>
+              <tbody id="damagedBody"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
       <!-- ========== TAB 2: SEARCH STOCK ========== -->
       <section id="tab-search" class="tab-pane hidden">
         <div class="card">
@@ -297,20 +477,21 @@
             <div class="field">
               <label>ค้นหาด้วยเลขที่ผลิตภัณฑ์ / รหัสพัสดุ / คำอธิบาย</label>
               <div class="input-with-scan">
-                <input id="searchQuery" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์ค้นหา..." oninput="renderSearchTable()" />
+                <input id="searchQuery" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์ค้นหา..." oninput="debouncedRenderSearch()" />
                 <button type="button" class="btn btn-primary" onclick="openScanner('searchQuery', 'สแกนค้นหาสต็อก')">สแกน QR</button>
               </div>
             </div>
             <div class="field">
               <label>กรองตามสถานะ</label>
-              <select id="searchStatusFilter" onchange="renderSearchTable()">
+              <select id="searchStatusFilter" onchange="onSearchFilterChange()">
                 <option value="">-- ทุกสถานะ --</option>
                 <option value="พร้อมจ่าย">พร้อมจ่าย (01, 02)</option>
                 <option value="รอจ่าย">รอจ่าย</option>
                 <option value="จ่ายแล้ว">จ่ายแล้ว</option>
+                <option value="ติดตั้งหน้างาน">ติดตั้งหน้างาน (ZDMR101)</option>
                 <option value="ชำรุด">ชำรุด</option>
                 <option value="รอจำหน่าย">รอจำหน่าย (07)</option>
-                <option value="จำหน่ายแล้ว">จำหน่ายแล้ว</option>
+                <option value="จำหน่ายแล้ว">จำหน่ายแล้ว (ไฟล์แยก)</option>
               </select>
             </div>
           </div>
@@ -319,8 +500,9 @@
             <table>
               <thead>
                 <tr>
-                  <th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>ประเภทสต็อค</th>
-                  <th>แบทช์</th><th>สถานะคลังย่อย</th><th>จัดการ</th>
+                  <th>เลขที่ผลิตภัณฑ์</th><th>รหัสพัสดุ</th><th>คำอธิบาย</th><th>สต็อค/แบทช์</th>
+                  <th>สถานะคลังย่อย</th><th>เคลื่อนไหวล่าสุด (ประเภท / วันที่)</th>
+                  <th>เหตุผล / ใบงาน / ผู้ทำรายการ</th><th>หน่วย (kWh)</th><th>จัดการ</th>
                 </tr>
               </thead>
               <tbody id="searchBody"></tbody>
@@ -714,14 +896,59 @@
       <!-- ========== TAB 7: HISTORY ========== -->
       <section id="tab-history" class="tab-pane hidden">
         <div class="card">
-          <div class="card-title">ประวัติรายการเคลื่อนไหวคลัง</div>
+          <div class="card-title">
+            <span>ประวัติรายการเคลื่อนไหวคลังทั้งหมด</span>
+            <div class="flex-row" style="gap:6px;">
+              <button id="btnHistServerSearch" type="button" class="btn btn-outline btn-sm" onclick="searchHistoryOnServer()">ค้นหาประวัติทั้งหมดในฐานข้อมูล</button>
+              <button type="button" class="btn btn-light btn-sm" onclick="resetHistoryFilters()">ล้างตัวกรอง</button>
+            </div>
+          </div>
+          <div class="form-grid mb-2">
+            <div class="field">
+              <label>ค้นหาประวัติ (เลขที่ผลิตภัณฑ์ / รหัสพัสดุ / ใบงาน SAP / เหตุผล / ผู้ทำรายการ / หน่วย)</label>
+              <div class="input-with-scan">
+                <input id="histSearchQuery" type="text" placeholder="ยิงบาร์โค้ด หรือพิมพ์ค้นหา..." oninput="debouncedRenderHistory()" />
+                <button type="button" class="btn btn-primary" onclick="openScanner('histSearchQuery', 'สแกนค้นหาประวัติ')">สแกน QR</button>
+              </div>
+            </div>
+            <div class="field">
+              <label>กรองตามประเภทเคลื่อนไหว</label>
+              <select id="histTypeFilter" onchange="renderHistoryTable()">
+                <option value="">-- ทุกประเภท --</option>
+                <option value="ขอเบิก">ขอเบิก / จ่าย</option>
+                <option value="คืนคลัง">คืนคลัง</option>
+                <option value="รับเข้าชำรุด">รับเข้าชำรุด</option>
+                <option value="รับเข้าคลัง (ใหม่)">รับเข้าคลัง (ใหม่)</option>
+                <option value="เพิ่มเข้ารอจำหน่าย">เพิ่มเข้ารอจำหน่าย</option>
+                <option value="จำหน่ายแล้ว">จำหน่ายแล้ว / ขาย</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>กรองตามสถานะ</label>
+              <select id="histStatusFilter" onchange="renderHistoryTable()">
+                <option value="">-- ทุกสถานะ --</option>
+                <option value="อนุมัติแล้ว">อนุมัติแล้ว</option>
+                <option value="รออนุมัติ">รออนุมัติ</option>
+                <option value="ไม่อนุมัติ">ไม่อนุมัติ</option>
+              </select>
+            </div>
+            <div class="field">
+              <label>ช่วงวันที่ทำรายการ</label>
+              <div class="flex-row" style="gap:6px;">
+                <input id="histDateFrom" type="date" onchange="renderHistoryTable()" style="flex:1;" />
+                <span style="font-size:12px;color:var(--muted);">ถึง</span>
+                <input id="histDateTo" type="date" onchange="renderHistoryTable()" style="flex:1;" />
+              </div>
+            </div>
+          </div>
+          <div id="histCount" style="font-size:12.5px;color:var(--muted);margin-bottom:8px;"></div>
           <div class="table-wrap" style="max-height:540px;">
             <table>
               <thead>
                 <tr>
                   <th>วันเวลา</th><th>รหัสรายการ</th><th>ประเภท</th><th>เลขที่ผลิตภัณฑ์</th>
-                  <th>รหัสพัสดุ</th><th>ใบงาน SAP</th><th>ประเภทงาน</th><th>ผู้ทำรายการ</th>
-                  <th>สถานะ</th><th>หมายเหตุ</th>
+                  <th>รหัสพัสดุ</th><th>ใบงาน SAP</th><th>ประเภทงาน / เหตุผล</th><th>หน่วย (kWh)</th>
+                  <th>ผู้ทำรายการ / ผู้อนุมัติ</th><th>สถานะ</th><th>หมายเหตุ</th>
                 </tr>
               </thead>
               <tbody id="historyBody"></tbody>
@@ -887,6 +1114,8 @@
       // โหลดค่าเริ่มต้น
       const today = new Date().toISOString().slice(0, 10);
       document.getElementById('dispAuthDate').value = today;
+      const sReqDateEl = document.getElementById('safetyReqDate');
+      if (sReqDateEl && !sReqDateEl.value) sReqDateEl.value = today;
       try { SERIAL_SCANS = JSON.parse(localStorage.getItem('nci_serial_scans') || '[]'); } catch (e) { SERIAL_SCANS = []; }
       updateJobTypeOptions();
 
@@ -927,8 +1156,84 @@
       if (sub === 'serial') document.getElementById('stSerialInput').focus();
     }
 
+    let LATEST_TX_MAP = {};
+    let SERVER_HIST_ROWS = null;
+    let SEARCH_DEBOUNCE_T = null;
+    let HIST_DEBOUNCE_T = null;
+
+    let REMOTE_SEARCH_ROWS = [];
+    let REMOTE_SEARCH_KEY = '';
+    let REMOTE_SEARCH_LOADING = false;
+    let REMOTE_SEARCH_TIMER = null;
+
+    function onSearchFilterChange() {
+      REMOTE_SEARCH_ROWS = [];
+      REMOTE_SEARCH_KEY = '';
+      renderDamagedTable();
+      renderSearchTable();
+      scheduleRemoteAllDbSearch(true);
+    }
+
+    function debouncedRenderSearch() {
+      clearTimeout(SEARCH_DEBOUNCE_T);
+      SEARCH_DEBOUNCE_T = setTimeout(() => {
+        renderSearchTable();
+        scheduleRemoteAllDbSearch(false);
+      }, 150);
+    }
+
+    function scheduleRemoteAllDbSearch(immediate) {
+      clearTimeout(REMOTE_SEARCH_TIMER);
+      const q = normalizeBarcode((document.getElementById('searchQuery') || {}).value || '');
+      const stFilter = (document.getElementById('searchStatusFilter') || {}).value || '';
+
+      const needsRemote =
+        (stFilter === '' && q.length >= 3) ||
+        (stFilter === 'ติดตั้งหน้างาน') ||
+        (stFilter === 'จำหน่ายแล้ว' && q.length >= 2);
+
+      if (!needsRemote) {
+        REMOTE_SEARCH_ROWS = [];
+        REMOTE_SEARCH_KEY = '';
+        REMOTE_SEARCH_LOADING = false;
+        return;
+      }
+
+      const key = stFilter + '||' + q.toLowerCase();
+      if (key === REMOTE_SEARCH_KEY) return;
+
+      REMOTE_SEARCH_TIMER = setTimeout(() => {
+        REMOTE_SEARCH_KEY = key;
+        REMOTE_SEARCH_LOADING = true;
+        renderSearchTable();
+
+        google.script.run
+          .withSuccessHandler(res => {
+            if (REMOTE_SEARCH_KEY !== key) return;
+            REMOTE_SEARCH_LOADING = false;
+            REMOTE_SEARCH_ROWS = (res && res.ok && Array.isArray(res.rows)) ? res.rows : [];
+            renderSearchTable();
+          })
+          .withFailureHandler(() => {
+            if (REMOTE_SEARCH_KEY !== key) return;
+            REMOTE_SEARCH_LOADING = false;
+            renderSearchTable();
+          })
+          .searchAllDatabases(q, stFilter);
+      }, immediate ? 50 : 380);
+    }
+
+    function debouncedRenderHistory() {
+      SERVER_HIST_ROWS = null;
+      clearTimeout(HIST_DEBOUNCE_T);
+      HIST_DEBOUNCE_T = setTimeout(renderHistoryTable, 150);
+    }
+
     function renderAll() {
+      LATEST_TX_MAP = buildLatestTxMap();
+      SERVER_HIST_ROWS = null;
       renderKpiAndDashboard();
+      renderSafetyStockTable(true);
       populateReceiveMaterials();
       renderSearchTable();
       renderQueueTable();
@@ -1018,6 +1323,820 @@
       );
     }
 
+    /* ============================================================
+       SAFETY STOCK ALERT (>= 10% DROP) & AUTO REQUISITION FORM
+       อ้างอิงเกณฑ์ Safety Stock กฟส.นช. ประจำปี 2568 (กลุ่ม 1-06- จำนวน 75 รายการ)
+       ============================================================ */
+    const SAFETY_STOCK_ITEMS = [{"key": "1-06-005-0001", "codes": ["1-06-005-0001"], "codeLabel": "1-06-005-0001", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0002", "codes": ["1-06-005-0002"], "codeLabel": "1-06-005-0002", "desc": "METER,WATTHOUR,1 P,2 W 10(30)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0003", "codes": ["1-06-005-0003"], "codeLabel": "1-06-005-0003", "desc": "METER,WATTHOUR,1 P,2 W 20(40)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0007", "codes": ["1-06-005-0007"], "codeLabel": "1-06-005-0007", "desc": "METER,WATTHOUR,1 P,2 W 50(100)A.,O/D", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0009", "codes": ["1-06-005-0009"], "codeLabel": "1-06-005-0009", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 15(45) A. ใช้นอกอาคาร", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0010", "codes": ["1-06-005-0010"], "codeLabel": "1-06-005-0010", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 30(100) A. ใช้ภายนอก", "unit": "เครื่อง", "safetyStock": 120}, {"key": "1-06-005-0011", "codes": ["1-06-005-0011"], "codeLabel": "1-06-005-0011", "desc": "มิเตอร์ 1 เฟส 2 สาย 220 V. 5(15) A. (สำหรับหม้อแปลง 1 เฟส ของผู้ใช้ไฟ)", "unit": "เครื่อง", "safetyStock": 8}, {"key": "1-06-005-0013", "codes": ["1-06-005-0013"], "codeLabel": "1-06-005-0013", "desc": "METER(E) WATTHOUR 1P 15(45)A O/D W/O ANT", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0019", "codes": ["1-06-005-0019"], "codeLabel": "1-06-005-0019", "desc": "METER E WATTHOUR 1P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 720}, {"key": "1-06-005-0101", "codes": ["1-06-005-0101"], "codeLabel": "1-06-005-0101", "desc": "METER,WATTHOUR,3P,4W 380/220 V.5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0102", "codes": ["1-06-005-0102"], "codeLabel": "1-06-005-0102", "desc": "METER,WATTHOUR,3 P,4 W 380/220 V. 10 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0103", "codes": ["1-06-005-0103"], "codeLabel": "1-06-005-0103", "desc": "METER,WATTHOUR,3P,4 W380/220 V.20(40) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0104", "codes": ["1-06-005-0104"], "codeLabel": "1-06-005-0104", "desc": "METER,WATTHOUR,3P,4W 380/220 V.30(60) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-005-0107", "codes": ["1-06-005-0107"], "codeLabel": "1-06-005-0107", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 15(45) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0108", "codes": ["1-06-005-0108"], "codeLabel": "1-06-005-0108", "desc": "มิเตอร์ 3 เฟส 4 สาย 220/380 V. 30(100) A.", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-005-0111", "codes": ["1-06-005-0111"], "codeLabel": "1-06-005-0111", "desc": "METER E WATTHOUR 3P 5(100) A O/D BLE", "unit": "เครื่อง", "safetyStock": 100}, {"key": "1-06-006-0300", "codes": ["1-06-006-0300"], "codeLabel": "1-06-006-0300", "desc": "DEMAND METER,CUMU.,110 V. 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0301", "codes": ["1-06-006-0301"], "codeLabel": "1-06-006-0301", "desc": "DEMAND METER,CUMU.,380/220 V. 5 A.(CT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0302", "codes": ["1-06-006-0302"], "codeLabel": "1-06-006-0302", "desc": "DEMAND METER,CUMU.,380/220 V. 50 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-006-0304", "codes": ["1-06-006-0304"], "codeLabel": "1-06-006-0304", "desc": "DEMAND METER,CUMU.,110/64 V 5 A(CT.,PT.)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0502|1-06-007-0512", "codes": ["1-06-007-0502", "1-06-007-0512"], "codeLabel": "1-06-007-0502 หรือ 1-06-007-0512", "desc": "มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 3 สาย 110 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0507|1-06-007-0514", "codes": ["1-06-007-0507", "1-06-007-0514"], "codeLabel": "1-06-007-0507 หรือ 1-06-007-0514", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. หรือ มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 5 A. (AMR)", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-007-0503", "codes": ["1-06-007-0503"], "codeLabel": "1-06-007-0503", "desc": "METER,TOU 3 P 4 W 110/64 V.5 A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0509", "codes": ["1-06-007-0509"], "codeLabel": "1-06-007-0509", "desc": "METER, TOU 3-P 4-W 380/220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0510", "codes": ["1-06-007-0510"], "codeLabel": "1-06-007-0510", "desc": "METER, TOU 1-P 2-W 220 V. 10(100) A.", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0512", "codes": ["1-06-007-0512"], "codeLabel": "1-06-007-0512", "desc": "METER, TOU,3P 3W 110V 5 A (AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0514", "codes": ["1-06-007-0514"], "codeLabel": "1-06-007-0514", "desc": "METER, TOU,3P 4W 220/380V 5(6) A(AMR)", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-007-0516", "codes": ["1-06-007-0516"], "codeLabel": "1-06-007-0516", "desc": "มิเตอร์ TOU 1 เฟส 2 สาย 220 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0515", "codes": ["1-06-007-0515"], "codeLabel": "1-06-007-0515", "desc": "มิเตอร์ TOU 3 เฟส 4 สาย 220/380 V. 10(100) A. (AMR)", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0700", "codes": ["1-06-007-0700"], "codeLabel": "1-06-007-0700", "desc": "METER SMART 1P 2W 230V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0703", "codes": ["1-06-007-0703"], "codeLabel": "1-06-007-0703", "desc": "METER SMART 1P 2W 230V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0706", "codes": ["1-06-007-0706"], "codeLabel": "1-06-007-0706", "desc": "METER SMART 3P 4W 230/400V 5(45)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0709", "codes": ["1-06-007-0709"], "codeLabel": "1-06-007-0709", "desc": "METER SMART 3P 4W 230/400V 5(100)A PLC", "unit": "เครื่อง", "safetyStock": 50}, {"key": "1-06-007-0713", "codes": ["1-06-007-0713"], "codeLabel": "1-06-007-0713", "desc": "METER SMART 3P 4W 230/400V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0717", "codes": ["1-06-007-0717"], "codeLabel": "1-06-007-0717", "desc": "METER SMART 3P 3W 3x110V 5(6)A GPRS", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-007-0519", "codes": ["1-06-007-0519"], "codeLabel": "1-06-007-0519", "desc": "METER.AMR3P4W 63.5/110V 5A (FUNC)", "unit": "เครื่อง", "safetyStock": 1}, {"key": "1-06-002-0000|1-06-002-0007", "codes": ["1-06-002-0000", "1-06-002-0007"], "codeLabel": "1-06-002-0000 หรือ 1-06-002-0007", "desc": "วีที 1 เฟส ใช้นอกอาคาร เรโช 22,000/110 V. คลาส 0.5,25 วีเอ หรือ 50 วีเอ", "unit": "เครื่อง", "safetyStock": 20}, {"key": "1-06-003-0003", "codes": ["1-06-003-0003"], "codeLabel": "1-06-003-0003", "desc": "ซีที แรงต่ำ 500 V. เรโช 250/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0005", "codes": ["1-06-003-0005"], "codeLabel": "1-06-003-0005", "desc": "ซีที แรงต่ำ 500 V. เรโช 400/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-003-0100", "codes": ["1-06-003-0100"], "codeLabel": "1-06-003-0100", "desc": "ซีที แรงต่ำ 500 V. เรโช 150/5 A. คลาส 0.5,5 วีเอ", "unit": "เครื่อง", "safetyStock": 15}, {"key": "1-06-004-0001|1-06-004-0019", "codes": ["1-06-004-0001", "1-06-004-0019"], "codeLabel": "1-06-004-0001 หรือ 1-06-004-0019", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 10/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 6}, {"key": "1-06-004-0002|1-06-004-0020", "codes": ["1-06-004-0002", "1-06-004-0020"], "codeLabel": "1-06-004-0002 หรือ 1-06-004-0020", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 20/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 10}, {"key": "1-06-004-0003|1-06-004-0021", "codes": ["1-06-004-0003", "1-06-004-0021"], "codeLabel": "1-06-004-0003 หรือ 1-06-004-0021", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 30/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0004|1-06-004-0022", "codes": ["1-06-004-0004", "1-06-004-0022"], "codeLabel": "1-06-004-0004 หรือ 1-06-004-0022", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 50/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0005|1-06-004-0023", "codes": ["1-06-004-0005", "1-06-004-0023"], "codeLabel": "1-06-004-0005 หรือ 1-06-004-0023", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 75/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0006|1-06-004-0024", "codes": ["1-06-004-0006", "1-06-004-0024"], "codeLabel": "1-06-004-0006 หรือ 1-06-004-0024", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 100/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0007|1-06-004-0025", "codes": ["1-06-004-0007", "1-06-004-0025"], "codeLabel": "1-06-004-0007 หรือ 1-06-004-0025", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 150/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0008|1-06-004-0026", "codes": ["1-06-004-0008", "1-06-004-0026"], "codeLabel": "1-06-004-0008 หรือ 1-06-004-0026", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 200/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0009|1-06-004-0027", "codes": ["1-06-004-0009", "1-06-004-0027"], "codeLabel": "1-06-004-0009 หรือ 1-06-004-0027", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 300/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0010|1-06-004-0028", "codes": ["1-06-004-0010", "1-06-004-0028"], "codeLabel": "1-06-004-0010 หรือ 1-06-004-0028", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 400/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 4}, {"key": "1-06-004-0011|1-06-004-0029", "codes": ["1-06-004-0011", "1-06-004-0029"], "codeLabel": "1-06-004-0011 หรือ 1-06-004-0029", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 500/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-004-0017|1-06-004-0030", "codes": ["1-06-004-0017", "1-06-004-0030"], "codeLabel": "1-06-004-0017 หรือ 1-06-004-0030", "desc": "ซีที ใช้นอกอาคาร 22 เควี เรโช 600/5 A. คลาส 0.5,10 วีเอ หรือ 30 วีเอ", "unit": "เครื่อง", "safetyStock": 2}, {"key": "1-06-010-0000", "codes": ["1-06-010-0000"], "codeLabel": "1-06-010-0000", "desc": "CABLE PLATE, SIZE 2X20X20 CM.", "unit": "EA.", "safetyStock": 1100}, {"key": "1-06-010-0001", "codes": ["1-06-010-0001"], "codeLabel": "1-06-010-0001", "desc": "METER PLATE, SIZE 2X20X60 CM.", "unit": "EA.", "safetyStock": 1000}, {"key": "1-06-010-0002", "codes": ["1-06-010-0002"], "codeLabel": "1-06-010-0002", "desc": "METER PLATE, SIZE 2X20X120 CM.", "unit": "EA.", "safetyStock": 100}, {"key": "1-06-010-0006", "codes": ["1-06-010-0006"], "codeLabel": "1-06-010-0006", "desc": "AL CABINET,O/D,FOR 3 P WATTHOUR METER", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0008", "codes": ["1-06-010-0008"], "codeLabel": "1-06-010-0008", "desc": "ST. CABINET,WATTHOUR METER WITH L.T.,CT", "unit": "EA.", "safetyStock": 20}, {"key": "1-06-010-0020", "codes": ["1-06-010-0020"], "codeLabel": "1-06-010-0020", "desc": "AL. CABINET, O/D 3P WATTHOUR&TOU METER", "unit": "EA.", "safetyStock": 60}, {"key": "1-06-010-0019", "codes": ["1-06-010-0019"], "codeLabel": "1-06-010-0019", "desc": "SECURITY SEALS. O/D", "unit": "EA.", "safetyStock": 4000}, {"key": "1-06-010-0021", "codes": ["1-06-010-0021"], "codeLabel": "1-06-010-0021", "desc": "ลวดร้อยตราตะกั่ว", "unit": "m.", "safetyStock": 1000}, {"key": "1-06-010-0022", "codes": ["1-06-010-0022"], "codeLabel": "1-06-010-0022", "desc": "SEALING LEAD FOR WATTHOUR METER (ตะกั่วตีตรา)", "unit": "KG", "safetyStock": 25}, {"key": "1-06-005-0012", "codes": ["1-06-005-0012"], "codeLabel": "1-06-005-0012", "desc": "METER (E) WATTHOUR 1P 5(15)A O/D W/O ANT", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0511", "codes": ["1-06-007-0511"], "codeLabel": "1-06-007-0511", "desc": "GSM/GPRS MODEM,FOR CONNECTING TOU. METER", "unit": "EA", "safetyStock": 10}, {"key": "1-06-007-0513", "codes": ["1-06-007-0513"], "codeLabel": "1-06-007-0513", "desc": "METER, TOU,3P 4W 63.5/110V 5 A (AMR)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0518", "codes": ["1-06-007-0518"], "codeLabel": "1-06-007-0518", "desc": "METER.AMR3P3W110V5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0520", "codes": ["1-06-007-0520"], "codeLabel": "1-06-007-0520", "desc": "METER.AMR 3P4W 220/380V 5A (FUNC)", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0800", "codes": ["1-06-007-0800"], "codeLabel": "1-06-007-0800", "desc": "METER AMI 3P3W 110V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-007-0802", "codes": ["1-06-007-0802"], "codeLabel": "1-06-007-0802", "desc": "METER AMI 3P4W 230/400V5A C&I CUSTOMER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-008-0001", "codes": ["1-06-008-0001"], "codeLabel": "1-06-008-0001", "desc": "4G/3G MODEM FOR AMI METER", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0012", "codes": ["1-06-010-0012"], "codeLabel": "1-06-010-0012", "desc": "PLIERS,FOR METER'S SEALING LEAD", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0014", "codes": ["1-06-010-0014"], "codeLabel": "1-06-010-0014", "desc": "AL PLATE, SIZE 0.5 X 15 X 100 MM.", "unit": "EA", "safetyStock": 1000}, {"key": "1-06-010-0017", "codes": ["1-06-010-0017"], "codeLabel": "1-06-010-0017", "desc": "ST.CABINET,O/D,TOU AMR WITH L.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0023", "codes": ["1-06-010-0023"], "codeLabel": "1-06-010-0023", "desc": "ST. CABINET, O/D, FOR 115kV METERS", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0027", "codes": ["1-06-010-0027"], "codeLabel": "1-06-010-0027", "desc": "CABINET,O/D,AMI WITH H.V.CT.", "unit": "EA", "safetyStock": 5}, {"key": "1-06-010-0028", "codes": ["1-06-010-0028"], "codeLabel": "1-06-010-0028", "desc": "CABINET,O/D,AMI WITH L.V.CT.", "unit": "EA", "safetyStock": 5}];
+    let SAFETY_SELECTED = new Set();
+    let SAFETY_REQ_QTY = {};
+    let SAFETY_INIT_DONE = false;
+
+    function jumpToSafetyStock() {
+      if (CURRENT_USER && CURRENT_USER.role === 'เจ้าหน้าที่คลัง') {
+        switchTab('safetystock');
+      }
+    }
+
+    function jumpToKpi(target) {
+      if (target === 'รอจ่าย') {
+        switchTab('queue');
+        return;
+      }
+      if (target === 'ชำรุด') {
+        switchTab('damaged');
+        renderDamagedTable();
+        return;
+      }
+      if (target === 'รอจำหน่าย') {
+        switchTab('disposal');
+        return;
+      }
+      switchTab('search');
+      const qEl = document.getElementById('searchQuery');
+      const stEl = document.getElementById('searchStatusFilter');
+      if (qEl) qEl.value = '';
+      if (stEl) stEl.value = (target === 'ALL') ? '' : target;
+      onSearchFilterChange();
+    }
+
+
+    function getFilteredDamagedItems() {
+      const q = normalizeBarcode((document.getElementById('damagedQuery') || {}).value || '').toLowerCase();
+      const symFilter = (document.getElementById('damagedSymptomFilter') || {}).value || '';
+      const matFilter = (document.getElementById('damagedMatFilter') || {}).value || '';
+      const latestTxMap = LATEST_TX_MAP || {};
+
+      const allDamaged = (APP_DATA.meters || [])
+        .filter(m => m.status === 'ชำรุด')
+        .map(m => {
+          const tx = latestTxMap[m.serial];
+          const parsed = tx ? parseTxNoteAndUnit(tx.note) : { cleanNote: '', unit: '' };
+          const symptom = (tx && tx.jobType) ? tx.jobType : 'ไม่ระบุอาการ';
+          return {
+            ...m,
+            _tx: tx,
+            symptom,
+            cleanNote: parsed.cleanNote,
+            unit: parsed.unit,
+            txTime: tx ? (tx.timestamp || '-') : '-',
+            txBy: tx ? (tx.requester || '-') : '-',
+            sapRef: tx ? (tx.sapRef || '') : ''
+          };
+        });
+
+      const filtered = allDamaged.filter(item => {
+        if (symFilter && item.symptom !== symFilter) return false;
+        if (matFilter && item.material !== matFilter) return false;
+        if (q) {
+          const hay = `${item.serial} ${item.material} ${item.desc} ${item.symptom} ${item.sapRef} ${item.txBy} ${item.cleanNote} ${item.txTime}`.toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      return { allDamaged, filtered };
+    }
+
+    function filterDamagedBySymptom(sym) {
+      const sel = document.getElementById('damagedSymptomFilter');
+      if (!sel) return;
+      sel.value = (sel.value === sym) ? '' : sym;
+      renderDamagedTable();
+    }
+
+    function renderDamagedTable() {
+      const tbody = document.getElementById('damagedBody');
+      if (!tbody) return;
+
+      const symSel = document.getElementById('damagedSymptomFilter');
+      const matSel = document.getElementById('damagedMatFilter');
+      const prevSym = symSel ? symSel.value : '';
+      const prevMat = matSel ? matSel.value : '';
+
+      const { allDamaged } = getFilteredDamagedItems();
+
+      const badge = document.getElementById('damagedTotalBadge');
+      if (badge) badge.textContent = `${allDamaged.length.toLocaleString()} เครื่อง`;
+
+      // นับสรุปตามอาการชำรุดและรหัสพัสดุ
+      const symCount = {};
+      const matSet = new Set();
+      allDamaged.forEach(item => {
+        symCount[item.symptom] = (symCount[item.symptom] || 0) + 1;
+        if (item.material) matSet.add(item.material);
+      });
+
+      // อัปเดตตัวเลือก dropdown อาการชำรุด
+      if (symSel) {
+        const baseSyms = Array.from(new Set([...(JOB_TYPES['รับเข้าชำรุด'] || []), ...Object.keys(symCount)]));
+        symSel.innerHTML = '<option value="">-- ทุกอาการชำรุด --</option>' +
+          baseSyms.map(s => {
+            const cnt = symCount[s] || 0;
+            return `<option value="${esc(s)}">${esc(s)}${cnt ? ` (${cnt})` : ''}</option>`;
+          }).join('');
+        symSel.value = baseSyms.includes(prevSym) ? prevSym : '';
+      }
+
+      // อัปเดตตัวเลือก dropdown รหัสพัสดุ
+      if (matSel) {
+        const mats = Array.from(matSet).sort();
+        matSel.innerHTML = '<option value="">-- ทุกรหัสพัสดุ --</option>' +
+          mats.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+        matSel.value = mats.includes(prevMat) ? prevMat : '';
+      }
+
+      // แสดงชิปสรุปอาการชำรุด (คลิกกรองได้)
+      const sumEl = document.getElementById('damagedSymptomSummary');
+      if (sumEl) {
+        const activeSym = symSel ? symSel.value : '';
+        const topSyms = Object.entries(symCount).sort((a, b) => b[1] - a[1]);
+        if (!topSyms.length) {
+          sumEl.innerHTML = '<span style="font-size:12.5px;color:var(--ok);font-weight:600;">ไม่มีมิเตอร์สถานะชำรุดในคลังย่อยขณะนี้</span>';
+        } else {
+          sumEl.innerHTML = topSyms.map(([sym, cnt]) => {
+            const isAct = activeSym === sym;
+            const style = isAct
+              ? 'background:var(--err);color:#fff;border:1px solid var(--err);cursor:pointer;'
+              : 'background:#fef2f2;color:#b91c1c;border:1px solid #fecaca;cursor:pointer;';
+            return `<button type="button" class="badge" style="${style}" onclick="filterDamagedBySymptom('${esc(sym)}')">${esc(sym)}: ${cnt}</button>`;
+          }).join('');
+        }
+      }
+
+      const { filtered } = getFilteredDamagedItems();
+      const countEl = document.getElementById('damagedCount');
+      if (countEl) {
+        countEl.textContent = `แสดง ${filtered.length.toLocaleString()} จากทั้งหมด ${allDamaged.length.toLocaleString()} เครื่อง (คลิกที่ป้ายอาการชำรุดด้านบนเพื่อกรองได้)`;
+      }
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center;color:var(--muted);padding:18px;">ไม่พบรายการมิเตอร์ชำรุดตามเงื่อนไขที่เลือก</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.slice(0, 300).map(item => {
+        const detailParts = [];
+        if (item.sapRef) detailParts.push(`<strong>ใบงาน:</strong> ${esc(item.sapRef)}`);
+        if (item.unit) detailParts.push(`<span class="badge b-info">${esc(item.unit)}</span>`);
+        if (item.cleanNote) detailParts.push(`<span style="color:var(--muted);">${esc(item.cleanNote)}</span>`);
+        const detailHtml = detailParts.length ? `<div style="font-size:12px;line-height:1.45;">${detailParts.join('<br>')}</div>` : '<span style="color:var(--muted);">-</span>';
+
+        return `
+        <tr>
+          <td><strong>${esc(item.serial)}</strong></td>
+          <td>${esc(item.material)}</td>
+          <td>${esc(item.desc)}</td>
+          <td><span class="badge b-err">${esc(item.symptom)}</span></td>
+          <td>
+            <div style="font-size:12.5px;">${esc(item.txTime)}</div>
+            <div style="font-size:11.5px;color:var(--muted);">โดย: ${esc(item.txBy)}</div>
+          </td>
+          <td>${detailHtml}</td>
+          <td>
+            <button type="button" class="btn btn-light btn-sm" onclick="quickViewHistory('${esc(item.serial)}')">ประวัติ</button>
+          </td>
+        </tr>`;
+      }).join('');
+    }
+
+    function exportDamagedCsv() {
+      const { filtered } = getFilteredDamagedItems();
+      if (!filtered.length) {
+        showToast('ไม่มีรายการชำรุดสำหรับส่งออก');
+        return;
+      }
+      const headers = ['เลขที่ผลิตภัณฑ์', 'รหัสพัสดุ', 'คำอธิบาย', 'อาการชำรุด', 'วันที่รับเข้า', 'ผู้บันทึก', 'ใบงาน/อ้างอิง', 'หน่วย (kWh)', 'หมายเหตุ'];
+      const escCsv = v => `"${String(v == null ? '' : v).replace(/"/g, '""')}"`;
+      const rows = filtered.map(item => [
+        item.serial, item.material, item.desc, item.symptom,
+        item.txTime, item.txBy, item.sapRef, item.unit, item.cleanNote
+      ].map(escCsv).join(','));
+      const csv = '\uFEFF' + [headers.map(escCsv).join(','), ...rows].join('\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `NCI_Damaged_Meters_${new Date().toISOString().slice(0, 10)}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast(`ส่งออกรายการชำรุด ${filtered.length} เครื่องเรียบร้อย`);
+    }
+
+    function computeSafetyStockRows() {
+      const readyCountMap = {};
+      (APP_DATA.meters || []).forEach(m => {
+        if (m.status === 'พร้อมจ่าย' && m.material) {
+          readyCountMap[m.material] = (readyCountMap[m.material] || 0) + 1;
+        }
+      });
+
+      const mb52QtyMap = {};
+      (APP_DATA.mb52 || []).forEach(b => {
+        if (b.material) {
+          mb52QtyMap[b.material] = (mb52QtyMap[b.material] || 0) + Number(b.qty || 0);
+        }
+      });
+
+      return SAFETY_STOCK_ITEMS.map(item => {
+        let readySum = 0;
+        let mb52Sum = 0;
+        item.codes.forEach(c => {
+          readySum += (readyCountMap[c] || 0);
+          mb52Sum += (mb52QtyMap[c] || 0);
+        });
+        const isSerialized = item.unit === 'เครื่อง';
+        const currentQty = isSerialized ? readySum : mb52Sum;
+        const ss = Number(item.safetyStock || 0);
+        const alertThreshold = Math.floor(ss * 0.90);
+        const pct = ss > 0 ? Math.round((currentQty / ss) * 100) : 100;
+        const isAlert = ss > 0 && currentQty <= (ss * 0.90);
+        const suggestedQty = Math.max(0, Math.ceil(ss - currentQty));
+        return {
+          ...item,
+          currentQty,
+          alertThreshold,
+          pct,
+          isAlert,
+          suggestedQty
+        };
+      });
+    }
+
+    function renderSafetyStockTable(isInitialLoad) {
+      const tbody = document.getElementById('safetyStockBody');
+      if (!tbody) return;
+
+      const allRows = computeSafetyStockRows();
+      const alertRows = allRows.filter(r => r.isAlert);
+
+      const kpiEl = document.getElementById('kpiSafetyAlert');
+      if (kpiEl) kpiEl.textContent = alertRows.length.toLocaleString();
+      const badgeEl = document.getElementById('badgeSafety');
+      if (badgeEl) badgeEl.textContent = alertRows.length.toLocaleString();
+
+      if (isInitialLoad && !SAFETY_INIT_DONE && ((APP_DATA.meters || []).length > 0 || (APP_DATA.mb52 || []).length > 0)) {
+        SAFETY_INIT_DONE = true;
+        SAFETY_SELECTED.clear();
+        allRows.forEach(r => {
+          if (SAFETY_REQ_QTY[r.key] === undefined) SAFETY_REQ_QTY[r.key] = r.suggestedQty;
+          if (r.isAlert && r.suggestedQty > 0) SAFETY_SELECTED.add(r.key);
+        });
+      } else {
+        allRows.forEach(r => {
+          if (SAFETY_REQ_QTY[r.key] === undefined) SAFETY_REQ_QTY[r.key] = r.suggestedQty;
+        });
+      }
+
+      const mode = (document.getElementById('safetyFilterMode') || {}).value || 'alert';
+      const q = ((document.getElementById('safetySearchInput') || {}).value || '').trim().toLowerCase();
+
+      const filtered = allRows.filter(r => {
+        if (mode === 'alert' && !r.isAlert) return false;
+        if (mode === 'selected' && !SAFETY_SELECTED.has(r.key)) return false;
+        if (q && !(r.codeLabel + ' ' + r.desc).toLowerCase().includes(q)) return false;
+        return true;
+      });
+
+      filtered.sort((a, b) => (a.pct - b.pct) || a.codeLabel.localeCompare(b.codeLabel));
+
+      const critCount = alertRows.filter(r => r.pct < 50).length;
+      const warnCount = alertRows.length - critCount;
+      const okCount = allRows.length - alertRows.length;
+      const badgesHtml =
+        `<span class="badge b-err">วิกฤต (&lt;50%): ${critCount} รายการ</span> ` +
+        `<span class="badge b-warn">ต่ำกว่าเกณฑ์ (50–90%): ${warnCount} รายการ</span> ` +
+        `<span class="badge b-ok">ปกติ (&gt;90%): ${okCount} รายการ</span>`;
+      const dashSum = document.getElementById('dashSafetySummary');
+      if (dashSum) dashSum.innerHTML = badgesHtml;
+      const sumBar = document.getElementById('safetySummaryBar');
+      if (sumBar) {
+        sumBar.innerHTML = badgesHtml +
+          `<span style="color:var(--muted);margin-left:6px;">ติ๊กเลือกแล้ว <strong>${SAFETY_SELECTED.size}</strong> รายการ</span>`;
+      }
+      renderSafetyStockCharts(allRows, critCount, warnCount, okCount);
+      const selCountEl = document.getElementById('safetySelectedCount');
+      if (selCountEl) selCountEl.textContent = SAFETY_SELECTED.size;
+
+      if (!filtered.length) {
+        tbody.innerHTML = '<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:16px;">ไม่พบรายการที่ตรงกับเงื่อนไข</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = filtered.map(r => {
+        const checked = SAFETY_SELECTED.has(r.key);
+        const reqVal = SAFETY_REQ_QTY[r.key] !== undefined ? SAFETY_REQ_QTY[r.key] : r.suggestedQty;
+        let stBadge = `<span class="badge b-ok">ปกติ (${r.pct}%)</span>`;
+        if (r.currentQty === 0) {
+          stBadge = `<span class="badge b-err">หมดสต็อก (0%)</span>`;
+        } else if (r.pct < 50) {
+          stBadge = `<span class="badge b-err">วิกฤต (${r.pct}%)</span>`;
+        } else if (r.isAlert) {
+          stBadge = `<span class="badge b-warn">ลดลง ≥10% (${r.pct}%)</span>`;
+        }
+        return `
+          <tr>
+            <td><input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleSafetySelect('${esc(r.key)}', this.checked)" /></td>
+            <td><strong>${esc(r.codeLabel)}</strong></td>
+            <td>${esc(r.desc)}</td>
+            <td style="font-weight:700;color:${r.isAlert ? 'var(--err)' : 'var(--ok)'};">${r.currentQty.toLocaleString()}</td>
+            <td>${r.safetyStock.toLocaleString()}</td>
+            <td>≤ ${r.alertThreshold.toLocaleString()}</td>
+            <td>${stBadge}</td>
+            <td>
+              <input type="number" min="0" step="1" value="${reqVal}"
+                style="width:92px;padding:5px 8px;border:1px solid var(--border);border-radius:6px;font-weight:700;"
+                onchange="updateSafetyReqQty('${esc(r.key)}', this.value)" />
+            </td>
+            <td>${esc(r.unit)}</td>
+          </tr>`;
+      }).join('');
+    }
+
+    function toggleSafetySelect(key, checked) {
+      if (checked) SAFETY_SELECTED.add(key);
+      else SAFETY_SELECTED.delete(key);
+      const selCountEl = document.getElementById('safetySelectedCount');
+      if (selCountEl) selCountEl.textContent = SAFETY_SELECTED.size;
+      renderSafetyStockTable(false);
+    }
+
+    function updateSafetyReqQty(key, val) {
+      const num = Math.max(0, Number(val || 0));
+      SAFETY_REQ_QTY[key] = isNaN(num) ? 0 : num;
+      if (SAFETY_REQ_QTY[key] > 0 && !SAFETY_SELECTED.has(key)) {
+        SAFETY_SELECTED.add(key);
+        renderSafetyStockTable(false);
+      }
+    }
+
+    function selectSafetyAlertsOnly() {
+      const allRows = computeSafetyStockRows();
+      SAFETY_SELECTED.clear();
+      allRows.forEach(r => {
+        if (r.isAlert) {
+          SAFETY_SELECTED.add(r.key);
+          if (!SAFETY_REQ_QTY[r.key]) SAFETY_REQ_QTY[r.key] = r.suggestedQty;
+        }
+      });
+      renderSafetyStockTable(false);
+    }
+
+    function selectAllSafetyVisible() {
+      const allRows = computeSafetyStockRows();
+      const mode = (document.getElementById('safetyFilterMode') || {}).value || 'alert';
+      const q = ((document.getElementById('safetySearchInput') || {}).value || '').trim().toLowerCase();
+      allRows.forEach(r => {
+        if (mode === 'alert' && !r.isAlert) return;
+        if (q && !(r.codeLabel + ' ' + r.desc).toLowerCase().includes(q)) return;
+        SAFETY_SELECTED.add(r.key);
+      });
+      renderSafetyStockTable(false);
+    }
+
+    function clearSafetySelection() {
+      SAFETY_SELECTED.clear();
+      renderSafetyStockTable(false);
+    }
+
+    function getSelectedSafetyReqItems() {
+      const allRows = computeSafetyStockRows();
+      return allRows
+        .filter(r => SAFETY_SELECTED.has(r.key))
+        .map(r => ({
+          ...r,
+          reqQty: SAFETY_REQ_QTY[r.key] !== undefined ? Number(SAFETY_REQ_QTY[r.key]) : r.suggestedQty
+        }))
+        .filter(r => r.reqQty > 0);
+    }
+
+    function toThaiDigits(val) {
+      const map = '๐๑๒๓๔๕๖๗๘๙';
+      return String(val == null ? '' : val).replace(/[0-9]/g, d => map[Number(d)]);
+    }
+
+    function formatThaiFullDate(isoDateStr) {
+      const months = ['มกราคม','กุมภาพันธ์','มีนาคม','เมษายน','พฤษภาคม','มิถุนายน','กรกฎาคม','สิงหาคม','กันยายน','ตุลาคม','พฤศจิกายน','ธันวาคม'];
+      let d = isoDateStr ? new Date(isoDateStr + 'T00:00:00') : new Date();
+      if (isNaN(d.getTime())) d = new Date();
+      const day = d.getDate();
+      const mon = months[d.getMonth()];
+      const yr = d.getFullYear() + 543;
+      return {
+        full: toThaiDigits(`${day} ${mon} ${yr}`),
+        yearThai: toThaiDigits(yr)
+      };
+    }
+
+    function printSafetyRequisition() {
+      const items = getSelectedSafetyReqItems();
+      if (!items.length) {
+        showToast('กรุณาติ๊กเลือกพัสดุและระบุจำนวนขอเบิกมากกว่า 0 อย่างน้อย 1 รายการ');
+        return;
+      }
+
+      const dateVal = ((document.getElementById('safetyReqDate') || {}).value || '').trim();
+      const dt = formatThaiFullDate(dateVal);
+      const rawDocNo = ((document.getElementById('safetyReqDocNo') || {}).value || '').trim();
+      const docNoHtml = rawDocNo
+        ? `เลขที่ <span class="doc-fill">${esc(toThaiDigits(rawDocNo))}</span>`
+        : `เลขที่......................./${dt.yearThai}.......`;
+
+      const region = toThaiDigits(((document.getElementById('safetyReqRegion') || {}).value || 'ก.3').trim());
+      const dept = toThaiDigits(((document.getElementById('safetyReqDept') || {}).value || 'แผนกมิเตอร์และหม้อแปลง 1004').trim());
+      const office = toThaiDigits(((document.getElementById('safetyReqOffice') || {}).value || 'กฟส.นครชัยศรี').trim());
+      const deliveryNo = toThaiDigits(((document.getElementById('safetyReqDeliveryNo') || {}).value || '').trim());
+      const jobName = toThaiDigits(((document.getElementById('safetyReqJobName') || {}).value || 'ติดตั้งใช้งาน กฟส.นครชัยศรี').trim());
+      const note = toThaiDigits(((document.getElementById('safetyReqNote') || {}).value || '').trim());
+      const requesterLine = toThaiDigits(((document.getElementById('safetyReqRequester') || {}).value || '(นายมานะ มาหอม) 506495').trim());
+      const inspectorPos = toThaiDigits(((document.getElementById('safetyReqInspectorPos') || {}).value || 'หผ.มต.').trim());
+      const approverName = toThaiDigits(((document.getElementById('safetyReqApproverName') || {}).value || 'นายศาศวัต ควรประกอบกิจ').trim());
+      const approverPos = toThaiDigits(((document.getElementById('safetyReqApproverPos') || {}).value || 'ชจก.(ท) ปฏิบัติงานแทน ผจก.กฟส.นครชัยศรี').trim());
+
+      const ROWS_PER_PAGE = 18;
+      const pages = [];
+      for (let i = 0; i < items.length; i += ROWS_PER_PAGE) {
+        pages.push(items.slice(i, i + ROWS_PER_PAGE));
+      }
+
+      const pagesHtml = pages.map((pageItems, pIdx) => {
+        const rowsHtml = [];
+        for (let r = 0; r < ROWS_PER_PAGE; r++) {
+          const item = pageItems[r];
+          if (item) {
+            const cleanCode = toThaiDigits(String(item.codeLabel || '').replace(/-/g, ''));
+            const qtyThai = toThaiDigits(Number(item.reqQty || 0).toLocaleString());
+            const unitThai = esc(item.unit || 'เครื่อง');
+            const descThai = esc(toThaiDigits(item.desc || ''));
+            const rowNote = (pIdx === 0 && r === 0 && note) ? esc(note) : '';
+            rowsHtml.push(`
+              <tr>
+                <td class="c-code">${esc(cleanCode)}</td>
+                <td class="c-qty">${esc(qtyThai)}</td>
+                <td class="c-unit">${unitThai}</td>
+                <td class="c-desc">${descThai}</td>
+                <td class="c-note">${rowNote}</td>
+              </tr>`);
+          } else {
+            rowsHtml.push(`
+              <tr>
+                <td class="c-code">&nbsp;</td>
+                <td class="c-qty">&nbsp;</td>
+                <td class="c-unit">&nbsp;</td>
+                <td class="c-desc">&nbsp;</td>
+                <td class="c-note">&nbsp;</td>
+              </tr>`);
+          }
+        }
+
+        const pageBreakClass = pIdx < pages.length - 1 ? ' page-break' : '';
+        return `
+        <div class="sheet-frame${pageBreakClass}">
+          <!-- ส่วนหัวใบเบิกของ -->
+          <div class="hdr-wrap">
+            <div class="hdr-left">
+              <div class="pea-title">การไฟฟ้าส่วนภูมิภาค</div>
+              <div class="form-title">ใบเบิกของ</div>
+              <div class="doc-no">${docNoHtml}</div>
+              <div class="send-to">โดยให้ส่งไปที่กอง / คลังพัสดุ</div>
+            </div>
+            <div class="hdr-right">
+              <div class="hdr-row"><span class="lbl">กอง / เขต</span><span class="val">${esc(region)}</span></div>
+              <div class="hdr-row"><span class="lbl">แผนก</span><span class="val">${esc(dept)}</span></div>
+              <div class="hdr-row" style="margin-top:4px;"><span class="val-plain">${esc(office)}</span></div>
+              <div class="hdr-row hdr-date-row">
+                <span>ใบส่งของเลขที่ ${deliveryNo ? esc(deliveryNo) : '<span style="display:inline-block;width:62px;"></span>'}</span>
+                <span>ลงวันที่ ${esc(dt.full)}</span>
+              </div>
+              <div class="hdr-row" style="font-weight:700;margin-top:2px;">สำหรับใช้งาน</div>
+              <div class="hdr-row"><span class="lbl-sm">ชื่องาน</span><span class="val">${esc(jobName)}</span></div>
+            </div>
+          </div>
+
+          <!-- ตารางรายการ 18 แถว -->
+          <table class="req-table">
+            <thead>
+              <tr>
+                <th style="width:16%;">รหัสอุปกรณ์</th>
+                <th style="width:9%;">จำนวน</th>
+                <th style="width:9%;">หน่วย</th>
+                <th style="width:53%;">รายการ</th>
+                <th style="width:13%;">หมายเหตุ</th>
+              </tr>
+            </thead>
+            <tbody>
+              ${rowsHtml.join('')}
+            </tbody>
+          </table>
+
+          <!-- ส่วนลงนามผู้เบิก -->
+          <div class="requester-box">
+            <div class="sig-space"></div>
+            <div>${esc(requesterLine)}</div>
+            <div style="margin-top:4px;">ผู้เบิก</div>
+          </div>
+
+          <!-- ส่วนอนุมัติและผู้ลงนาม 3 ช่อง -->
+          <div class="approve-box">
+            <div class="approve-top">
+              <div></div>
+              <div></div>
+              <div class="approve-title">อนุมัติ</div>
+            </div>
+            <div class="approve-grid">
+              <div class="sig-col">
+                <div class="sig-line">....................................${esc(inspectorPos)}</div>
+                <div class="sig-role">ผู้ตรวจ</div>
+                <div class="sig-date">ลงวันที่ ${esc(dt.full)}</div>
+              </div>
+              <div class="sig-col">
+                <div class="sig-line">............................................</div>
+                <div class="sig-role">หัวหน้าคลังพัสดุ</div>
+                <div class="sig-date">.........../.........../............</div>
+              </div>
+              <div class="sig-col">
+                <div class="sig-line">( ${esc(approverName)} )</div>
+                <div class="sig-role">${esc(approverPos)}</div>
+                <div class="sig-date">ลงวันที่ ${esc(dt.full)}</div>
+              </div>
+            </div>
+          </div>
+        </div>`;
+      }).join('');
+
+      const w = window.open('', '_blank');
+      if (!w) { showToast('เบราว์เซอร์บล็อกหน้าต่างพิมพ์ กรุณาอนุญาต Pop-up'); return; }
+      w.document.write(`<!DOCTYPE html><html lang="th"><head><meta charset="UTF-8"><title>ใบเบิกของ ${esc(office)}</title>
+        <link rel="preconnect" href="https://fonts.googleapis.com">
+        <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@400;700&display=swap" rel="stylesheet">
+        <style>
+          @page { size: A4 portrait; margin: 12mm 14mm; }
+          * { box-sizing: border-box; }
+          body {
+            margin: 0;
+            padding: 12px;
+            background: #f3f4f6;
+            font-family: 'TH Sarabun New', 'Sarabun', sans-serif;
+            color: #000;
+            font-size: 14.5px;
+            line-height: 1.35;
+          }
+          .no-print {
+            max-width: 794px;
+            margin: 0 auto 10px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+          }
+          .no-print button {
+            padding: 8px 18px;
+            font-size: 14px;
+            font-family: inherit;
+            cursor: pointer;
+            background: #6b21a8;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-weight: 700;
+          }
+          .sheet-frame {
+            width: 100%;
+            max-width: 794px;
+            margin: 0 auto 16px;
+            background: #fff;
+            border: 1.5px solid #000;
+          }
+          .page-break { page-break-after: always; }
+          .hdr-wrap {
+            display: flex;
+            padding: 14px 16px 10px 18px;
+            gap: 12px;
+          }
+          .hdr-left {
+            width: 34%;
+            display: flex;
+            flex-direction: column;
+            justify-content: space-between;
+          }
+          .pea-title {
+            font-size: 23px;
+            font-weight: 700;
+            letter-spacing: 0.2px;
+            margin-bottom: 14px;
+          }
+          .form-title {
+            font-size: 21px;
+            font-weight: 700;
+            text-align: center;
+            margin: 2px 0 8px;
+          }
+          .doc-no {
+            font-size: 14.5px;
+            margin-bottom: 4px;
+          }
+          .doc-fill {
+            border-bottom: 1px dotted #000;
+            padding: 0 8px;
+            font-weight: 700;
+          }
+          .send-to {
+            font-size: 14.5px;
+            font-weight: 700;
+          }
+          .hdr-right {
+            width: 66%;
+            padding-top: 4px;
+            font-size: 14.5px;
+          }
+          .hdr-row {
+            margin-bottom: 4px;
+            display: flex;
+            align-items: baseline;
+            gap: 10px;
+          }
+          .hdr-row .lbl { min-width: 76px; display: inline-block; }
+          .hdr-row .lbl-sm { min-width: 58px; display: inline-block; }
+          .hdr-date-row {
+            justify-content: space-between;
+            padding-right: 48px;
+          }
+          .req-table {
+            width: 100%;
+            border-collapse: collapse;
+            table-layout: fixed;
+            border-top: 1.5px solid #000;
+            border-bottom: 1.5px solid #000;
+          }
+          .req-table th, .req-table td {
+            border: 1px solid #000;
+            padding: 3px 6px;
+            vertical-align: middle;
+          }
+          .req-table th:first-child, .req-table td:first-child { border-left: none; }
+          .req-table th:last-child, .req-table td:last-child { border-right: none; }
+          .req-table thead th {
+            text-align: center;
+            font-weight: 700;
+            font-size: 15px;
+            height: 29px;
+            background: #fff;
+          }
+          .req-table tbody td {
+            height: 25px;
+            font-size: 14px;
+            overflow: hidden;
+            white-space: nowrap;
+            text-overflow: ellipsis;
+          }
+          .c-code, .c-qty, .c-unit { text-align: center; }
+          .c-desc { text-align: left; }
+          .c-note { text-align: left; font-size: 13px; }
+          .requester-box {
+            border-bottom: 1.5px solid #000;
+            text-align: center;
+            padding: 8px 16px 10px;
+            font-size: 14.5px;
+          }
+          .sig-space { height: 42px; }
+          .approve-box {
+            padding: 10px 14px 12px;
+            font-size: 14px;
+          }
+          .approve-top {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.15fr;
+            text-align: center;
+            margin-bottom: 34px;
+          }
+          .approve-title {
+            font-weight: 700;
+            font-size: 15.5px;
+          }
+          .approve-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr 1.15fr;
+            gap: 8px;
+            text-align: center;
+            align-items: end;
+          }
+          .sig-col .sig-line { margin-bottom: 6px; }
+          .sig-col .sig-role { margin-bottom: 6px; }
+          .sig-col .sig-date { font-size: 13.5px; }
+          @media print {
+            body { padding: 0; background: #fff; }
+            .no-print { display: none; }
+            .sheet-frame { max-width: none; margin: 0; }
+          }
+        </style></head><body>
+        <div class="no-print">
+          <span style="font-size:13px;color:#374151;">ตัวอย่างก่อนพิมพ์ (ขนาด A4 แนวตั้ง — แบบฟอร์มใบเบิกของ กฟภ.)</span>
+          <button onclick="window.print()">🖨️ พิมพ์ / บันทึกเป็น PDF</button>
+        </div>
+        ${pagesHtml}
+        </body></html>`);
+      w.document.close();
+    }
+
+    function exportSafetyRequisitionCsv() {
+      const items = getSelectedSafetyReqItems();
+      if (!items.length) {
+        showToast('กรุณาติ๊กเลือกพัสดุและระบุจำนวนขอเบิกมากกว่า 0 อย่างน้อย 1 รายการ');
+        return;
+      }
+      const header = ['ลำดับ', 'รหัสพัสดุ', 'คำอธิบาย', 'คงเหลือปัจจุบัน', 'Safety Stock', 'เกณฑ์แจ้งเตือน(90%)', 'จำนวนขอเบิก', 'หน่วย'];
+      const rows = items.map((x, i) => [
+        i + 1, x.codeLabel, x.desc, x.currentQty, x.safetyStock, x.alertThreshold, x.reqQty, x.unit
+      ]);
+      const csv = '\uFEFF' + [header, ...rows]
+        .map(r => r.map(v => '"' + String(v == null ? '' : v).replace(/"/g, '""') + '"').join(','))
+        .join('\r\n');
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = 'NCI_SafetyStock_Requisition_' + new Date().toISOString().slice(0, 10) + '.csv';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+    }
+
+    function renderSafetyStockCharts(allRows, critCount, warnCount, okCount) {
+      if (typeof Chart === 'undefined') return;
+      if (CURRENT_USER && CURRENT_USER.role !== 'เจ้าหน้าที่คลัง') return;
+
+      // 1) กราฟโดนัท: ภาพรวมสถานะ Safety Stock
+      drawChart(
+        'chartSafetyStatus',
+        'doughnut',
+        ['วิกฤต / หมดสต็อก (<50%)', 'ต่ำกว่าเกณฑ์ (50–90%)', 'ปกติ (>90%)'],
+        [critCount, warnCount, okCount],
+        ['#dc2626', '#d97706', '#059669']
+      );
+
+      // 2) กราฟแท่งแนวนอน: Top 10 รายการที่ควรเบิกเติมด่วน (เรียงตามจำนวนที่ขาดมากที่สุดในกลุ่มแจ้งเตือน)
+      const riskItems = (allRows || [])
+        .filter(r => r.isAlert && r.suggestedQty > 0)
+        .sort((a, b) => (b.suggestedQty - a.suggestedQty) || (a.pct - b.pct))
+        .slice(0, 10);
+
+      if (CHARTS['chartSafetyTopRisk']) CHARTS['chartSafetyTopRisk'].destroy();
+      const ctx = document.getElementById('chartSafetyTopRisk');
+      if (!ctx) return;
+
+      const labels = riskItems.map(r => r.codes[0] + (r.codes.length > 1 ? '+' : ''));
+      const curVals = riskItems.map(r => r.currentQty);
+      const ssVals = riskItems.map(r => r.safetyStock);
+
+      CHARTS['chartSafetyTopRisk'] = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels: labels,
+          datasets: [
+            {
+              label: 'คงเหลือปัจจุบัน',
+              data: curVals,
+              backgroundColor: '#dc2626',
+              borderRadius: 4
+            },
+            {
+              label: 'เกณฑ์ Safety Stock',
+              data: ssVals,
+              backgroundColor: 'rgba(116, 4, 95, 0.28)',
+              borderColor: '#74045f',
+              borderWidth: 1,
+              borderRadius: 4
+            }
+          ]
+        },
+        options: {
+          indexAxis: 'y',
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: { position: 'bottom' },
+            tooltip: {
+              callbacks: {
+                title: (items) => {
+                  const idx = items[0] ? items[0].dataIndex : 0;
+                  const r = riskItems[idx];
+                  return r ? `${r.codeLabel} — ${r.desc}` : '';
+                },
+                afterBody: (items) => {
+                  const idx = items[0] ? items[0].dataIndex : 0;
+                  const r = riskItems[idx];
+                  return r ? `คงเหลือ ${r.pct}% | แนะนำเบิกเติม ${r.suggestedQty.toLocaleString()} ${r.unit}` : '';
+                }
+              }
+            }
+          },
+          scales: {
+            x: { beginAtZero: true }
+          }
+        }
+      });
+    }
+
     function drawChart(canvasId, type, labels, data, colors) {
       if (CHARTS[canvasId]) CHARTS[canvasId].destroy();
       const ctx = document.getElementById(canvasId);
@@ -1032,30 +2151,161 @@
     /* ============================================================
        SEARCH STOCK
        ============================================================ */
+    function parseTxNoteAndUnit(note) {
+      const raw = String(note || '').trim();
+      if (!raw) return { unit: '', cleanNote: '' };
+      const m = raw.match(/(?:หน่วยตอนเบิก\/จ่าย|หน่วยที่รับคืน)\s*:\s*([^|\[\]]+)/);
+      const unit = m ? m[1].trim() : '';
+      const cleanNote = raw
+        .replace(/\s*\|?\s*(?:หน่วยตอนเบิก\/จ่าย|หน่วยที่รับคืน)\s*:\s*[^|\[\]]+/g, '')
+        .replace(/^\s*\|\s*|\s*\|\s*$/g, '')
+        .trim();
+      return { unit, cleanNote };
+    }
+
+    function buildLatestTxMap() {
+      const map = {};
+      // APP_DATA.transactions เรียงจากล่าสุดไปเก่าสุดอยู่แล้ว
+      (APP_DATA.transactions || []).forEach(t => {
+        if (t.serial && !map[t.serial]) map[t.serial] = t;
+      });
+      return map;
+    }
+
+    function quickViewHistory(serial) {
+      switchTab('history');
+      const qEl = document.getElementById('histSearchQuery');
+      if (qEl) qEl.value = serial;
+      const tEl = document.getElementById('histTypeFilter');
+      if (tEl) tEl.value = '';
+      const sEl = document.getElementById('histStatusFilter');
+      if (sEl) sEl.value = '';
+      const dfEl = document.getElementById('histDateFrom');
+      if (dfEl) dfEl.value = '';
+      const dtEl = document.getElementById('histDateTo');
+      if (dtEl) dtEl.value = '';
+      renderHistoryTable();
+      searchHistoryOnServer();
+    }
+
     function renderSearchTable() {
-      const q = normalizeBarcode(document.getElementById('searchQuery').value).toLowerCase();
+      const qRaw = normalizeBarcode(document.getElementById('searchQuery').value);
+      const q = qRaw.toLowerCase();
       const stFilter = document.getElementById('searchStatusFilter').value;
-      const list = (APP_DATA.meters || []).filter(m => {
-        if (stFilter && m.status !== stFilter) return false;
-        if (!q) return true;
-        return (m.serial + ' ' + m.material + ' ' + m.desc).toLowerCase().includes(q);
+      const latestTxMap = LATEST_TX_MAP;
+
+      // รวมข้อมูลจากคลังหลัก (Master_Meters) + ประวัติจำหน่ายล่าสุด (APP_DATA.disposed) + ผลค้นหาข้ามฐานข้อมูล (ZDMR101 / Disposal)
+      const combined = [];
+      const seenSerials = new Set();
+
+      (APP_DATA.meters || []).forEach(m => {
+        if (stFilter && m.status !== stFilter) return;
+        const tx = latestTxMap[m.serial];
+        if (q) {
+          const txHay = tx ? ` ${tx.txType} ${tx.jobType} ${tx.sapRef} ${tx.requester} ${tx.note} ${tx.timestamp}` : '';
+          if (!(m.serial + ' ' + m.material + ' ' + m.desc + txHay).toLowerCase().includes(q)) return;
+        }
+        seenSerials.add(m.serial);
+        combined.push({ ...m, sourceDb: 'MASTER', _tx: tx });
       });
 
-      document.getElementById('searchCount').textContent = `พบ ${list.length.toLocaleString()} รายการ (แสดงสูงสุด 200 รายการแรก)`;
-      document.getElementById('searchBody').innerHTML = list.slice(0, 200).map(m => `
+      // เพิ่มข้อมูลจากไฟล์ประวัติจำหน่ายที่โหลดไว้ในรอบแรก (เมื่อเลือก ทุกสถานะ หรือ จำหน่ายแล้ว)
+      if (!stFilter || stFilter === 'จำหน่ายแล้ว') {
+        (APP_DATA.disposed || []).forEach(d => {
+          if (seenSerials.has(d.serial)) return;
+          const tx = d.latestTx || latestTxMap[d.serial];
+          if (q) {
+            const txHay = tx ? ` ${tx.txType} ${tx.jobType} ${tx.sapRef} ${tx.requester} ${tx.note} ${tx.timestamp}` : '';
+            if (!(d.serial + ' ' + d.material + ' ' + d.desc + txHay).toLowerCase().includes(q)) return;
+          }
+          seenSerials.add(d.serial);
+          combined.push({ ...d, sourceDb: 'DISPOSAL', _tx: tx });
+        });
+      }
+
+      // รวมผลค้นหาข้ามฐานข้อมูลสด (ZDMR101 + Disposal ทั้งหมด)
+      if (!stFilter || stFilter === 'ติดตั้งหน้างาน' || stFilter === 'จำหน่ายแล้ว') {
+        (REMOTE_SEARCH_ROWS || []).forEach(r => {
+          if (stFilter && r.status !== stFilter) return;
+          if (seenSerials.has(r.serial)) return;
+          seenSerials.add(r.serial);
+          combined.push({ ...r, _tx: r.latestTx || latestTxMap[r.serial] });
+        });
+      }
+
+      let countMsg = `พบ ${combined.length.toLocaleString()} รายการ (แสดงสูงสุด 200 รายการแรก)`;
+      if (REMOTE_SEARCH_LOADING) {
+        countMsg += ' — กำลังค้นหาเพิ่มเติมใน ZDMR101 และไฟล์ประวัติจำหน่าย...';
+      } else if (stFilter === '' && qRaw.length < 3) {
+        countMsg += ' | แสดงคลังหลัก + จำหน่ายล่าสุด (พิมพ์อย่างน้อย 3 ตัวอักษรเพื่อค้นข้าม ZDMR101 45,000+ เครื่องอัตโนมัติ)';
+      } else if (stFilter === '' || stFilter === 'ติดตั้งหน้างาน' || stFilter === 'จำหน่ายแล้ว') {
+        countMsg += ' | ค้นหาครบทุกฐานข้อมูลแล้ว (คลังหลัก + ZDMR101 + ประวัติจำหน่าย)';
+      }
+      document.getElementById('searchCount').textContent = countMsg;
+
+      if (!combined.length) {
+        document.getElementById('searchBody').innerHTML =
+          `<tr><td colspan="9" style="text-align:center;color:var(--muted);padding:18px;">${REMOTE_SEARCH_LOADING ? 'กำลังค้นหาในทุกฐานข้อมูล...' : 'ไม่พบข้อมูลที่ตรงกับเงื่อนไข'}</td></tr>`;
+        return;
+      }
+
+      document.getElementById('searchBody').innerHTML = combined.slice(0, 200).map(m => {
+        const tx = m._tx;
+        let moveHtml = '<span style="color:var(--muted);font-size:12px;">ยังไม่มีประวัติเคลื่อนไหว</span>';
+        let reasonHtml = '<span style="color:var(--muted);font-size:12px;">-</span>';
+        let unitHtml = '<span style="color:var(--muted);">-</span>';
+
+        if (tx) {
+          const parsed = parseTxNoteAndUnit(tx.note);
+          const txSt = tx.status ? ` (${esc(tx.status)})` : '';
+          moveHtml = `<div><strong>${esc(tx.txType)}</strong><span style="font-size:11.5px;color:var(--muted);">${txSt}</span></div>` +
+            `<div style="font-size:12px;color:var(--muted);">${esc(tx.timestamp || '-')}</div>`;
+
+          const reasonParts = [];
+          if (tx.jobType) reasonParts.push(`<strong>เหตุผล:</strong> ${esc(tx.jobType)}`);
+          if (tx.sapRef) reasonParts.push(`<strong>ใบงาน/อ้างอิง:</strong> ${esc(tx.sapRef)}`);
+          if (tx.requester) {
+            const byText = tx.approver && tx.approver !== tx.requester
+              ? `${esc(tx.requester)} (อนุมัติ: ${esc(tx.approver)})`
+              : esc(tx.requester);
+            reasonParts.push(`<strong>โดย:</strong> ${byText}`);
+          }
+          if (parsed.cleanNote) reasonParts.push(`<span style="color:var(--muted);">${esc(parsed.cleanNote)}</span>`);
+          reasonHtml = reasonParts.length
+            ? `<div style="font-size:12px;line-height:1.45;">${reasonParts.join('<br>')}</div>`
+            : '-';
+
+          unitHtml = parsed.unit
+            ? `<span class="badge b-info">${esc(parsed.unit)}</span>`
+            : '<span style="color:var(--muted);">-</span>';
+        }
+
+        const srcTag = m.sourceDb === 'ZDMR101'
+          ? '<div style="font-size:11px;color:#6d28d9;font-weight:600;margin-top:2px;">ฐานข้อมูล: ZDMR101</div>'
+          : (m.sourceDb === 'DISPOSAL'
+            ? '<div style="font-size:11px;color:#b91c1c;font-weight:600;margin-top:2px;">ฐานข้อมูล: ประวัติจำหน่าย</div>'
+            : '');
+
+        return `
         <tr>
-          <td><strong>${esc(m.serial)}</strong></td>
+          <td><strong>${esc(m.serial)}</strong>${srcTag}</td>
           <td>${esc(m.material)}</td>
           <td>${esc(m.desc)}</td>
-          <td>${esc(m.stockType)}</td>
-          <td>${esc(m.batch)}</td>
+          <td>${esc(m.stockType)} / ${esc(m.batch || '-')}</td>
           <td>${statusBadge(m.status)}</td>
+          <td>${moveHtml}</td>
+          <td>${reasonHtml}</td>
+          <td>${unitHtml}</td>
           <td>
-            ${m.status === 'พร้อมจ่าย'
-              ? `<button class="btn btn-primary btn-sm" onclick="quickPickForTx('${esc(m.serial)}')">ขอเบิก</button>`
-              : '-'}
+            <div class="flex-row" style="gap:4px;flex-wrap:wrap;">
+              ${m.status === 'พร้อมจ่าย'
+                ? `<button class="btn btn-primary btn-sm" onclick="quickPickForTx('${esc(m.serial)}')">ขอเบิก</button>`
+                : ''}
+              <button class="btn btn-light btn-sm" onclick="quickViewHistory('${esc(m.serial)}')">ประวัติ</button>
+            </div>
           </td>
-        </tr>`).join('');
+        </tr>`;
+      }).join('');
     }
 
     function quickPickForTx(serial) {
@@ -2114,21 +3364,106 @@
     /* ============================================================
        HISTORY TABLE
        ============================================================ */
-    function renderHistoryTable() {
-      const list = APP_DATA.transactions || [];
-      document.getElementById('historyBody').innerHTML = list.slice(0, 250).map(t => `
+    function resetHistoryFilters() {
+      SERVER_HIST_ROWS = null;
+      const ids = ['histSearchQuery', 'histTypeFilter', 'histStatusFilter', 'histDateFrom', 'histDateTo'];
+      ids.forEach(id => { const el = document.getElementById(id); if (el) el.value = ''; });
+      renderHistoryTable();
+    }
+
+    function searchHistoryOnServer() {
+      const q = normalizeBarcode((document.getElementById('histSearchQuery') || {}).value || '');
+      const txType = (document.getElementById('histTypeFilter') || {}).value || '';
+      const status = (document.getElementById('histStatusFilter') || {}).value || '';
+      const dateFrom = (document.getElementById('histDateFrom') || {}).value || '';
+      const dateTo = (document.getElementById('histDateTo') || {}).value || '';
+
+      const btn = document.getElementById('btnHistServerSearch');
+      if (btn) { btn.disabled = true; btn.textContent = 'กำลังค้นหาจากฐานข้อมูล...'; }
+
+      google.script.run
+        .withSuccessHandler(res => {
+          if (btn) { btn.disabled = false; btn.textContent = 'ค้นหาประวัติทั้งหมดในฐานข้อมูล'; }
+          if (!res || !res.ok) { showToast('ค้นหาประวัติไม่สำเร็จ'); return; }
+          SERVER_HIST_ROWS = res.rows || [];
+          renderHistoryTable(true);
+        })
+        .withFailureHandler(err => {
+          if (btn) { btn.disabled = false; btn.textContent = 'ค้นหาประวัติทั้งหมดในฐานข้อมูล'; }
+          showToast(err.message);
+        })
+        .searchTransactionsServer({ query: q, txType, status, dateFrom, dateTo });
+    }
+
+    function renderHistoryTable(fromServer) {
+      if (!fromServer) SERVER_HIST_ROWS = null;
+      const qEl = document.getElementById('histSearchQuery');
+      const tEl = document.getElementById('histTypeFilter');
+      const sEl = document.getElementById('histStatusFilter');
+      const dfEl = document.getElementById('histDateFrom');
+      const dtEl = document.getElementById('histDateTo');
+
+      const q = normalizeBarcode(qEl ? qEl.value : '').toLowerCase();
+      const typeF = tEl ? tEl.value : '';
+      const statusF = sEl ? sEl.value : '';
+      const dateFrom = dfEl ? dfEl.value : '';
+      const dateTo = dtEl ? dtEl.value : '';
+
+      const allTx = APP_DATA.transactions || [];
+      const totalDb = Number(APP_DATA.totalTxCount || allTx.length);
+      const list = SERVER_HIST_ROWS !== null ? SERVER_HIST_ROWS : allTx.filter(t => {
+        if (typeF && t.txType !== typeF) return false;
+        if (statusF && t.status !== statusF) return false;
+        if (dateFrom || dateTo) {
+          const tsDate = String(t.timestamp || '').slice(0, 10);
+          if (dateFrom && (!tsDate || tsDate < dateFrom)) return false;
+          if (dateTo && (!tsDate || tsDate > dateTo)) return false;
+        }
+        if (!q) return true;
+        const hay = [
+          t.timestamp, t.txId, t.txType, t.serial, t.material,
+          t.desc, t.sapRef, t.jobType, t.requester, t.approver, t.status, t.note
+        ].join(' ').toLowerCase();
+        return hay.includes(q);
+      });
+
+      const countEl = document.getElementById('histCount');
+      if (countEl) {
+        if (SERVER_HIST_ROWS !== null) {
+          countEl.textContent = `ผลการค้นหาจากฐานข้อมูลทั้งหมด: พบ ${list.length.toLocaleString()} รายการ (แสดงสูงสุด 300 รายการแรก)`;
+        } else if (totalDb > allTx.length) {
+          countEl.textContent = `พบ ${list.length.toLocaleString()} รายการ จากประวัติล่าสุด ${allTx.length.toLocaleString()} รายการ (ทั้งหมดในฐานข้อมูล ${totalDb.toLocaleString()} รายการ — กดปุ่ม "ค้นหาประวัติทั้งหมดในฐานข้อมูล" เพื่อค้นย้อนหลังทั้งหมด)`;
+        } else {
+          countEl.textContent = `พบ ${list.length.toLocaleString()} รายการ จากทั้งหมด ${allTx.length.toLocaleString()} รายการ (แสดงสูงสุด 300 รายการแรก)`;
+        }
+      }
+
+      if (!list.length) {
+        document.getElementById('historyBody').innerHTML =
+          '<tr><td colspan="11" style="text-align:center;color:var(--muted);padding:18px;">ไม่พบประวัติรายการที่ตรงกับเงื่อนไข</td></tr>';
+        return;
+      }
+
+      document.getElementById('historyBody').innerHTML = list.slice(0, 300).map(t => {
+        const parsed = parseTxNoteAndUnit(t.note);
+        const actor = t.approver && t.approver !== t.requester
+          ? `${esc(t.requester)}<br><span style="font-size:11.5px;color:var(--muted);">อนุมัติ: ${esc(t.approver)}</span>`
+          : esc(t.requester || '-');
+        return `
         <tr>
           <td>${esc(t.timestamp)}</td>
           <td>${esc(t.txId)}</td>
-          <td>${esc(t.txType)}</td>
+          <td><strong>${esc(t.txType)}</strong></td>
           <td><strong>${esc(t.serial)}</strong></td>
           <td>${esc(t.material)}</td>
-          <td>${esc(t.sapRef)}</td>
-          <td>${esc(t.jobType)}</td>
-          <td>${esc(t.requester)}</td>
+          <td>${esc(t.sapRef || '-')}</td>
+          <td>${esc(t.jobType || '-')}</td>
+          <td>${parsed.unit ? `<span class="badge b-info">${esc(parsed.unit)}</span>` : '-'}</td>
+          <td>${actor}</td>
           <td>${statusBadge(t.status)}</td>
-          <td>${esc(t.note)}</td>
-        </tr>`).join('');
+          <td>${esc(parsed.cleanNote || '-')}</td>
+        </tr>`;
+      }).join('');
     }
 
     /* ============================================================
