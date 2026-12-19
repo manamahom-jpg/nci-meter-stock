@@ -196,6 +196,166 @@
     .flex-row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
     .mt-2 { margin-top: 10px; }
     .mb-2 { margin-bottom: 10px; }
+
+    /* ===== FLOATING DRAGGABLE AI ASSISTANT WIDGET ===== */
+    .ai-fab-wrap {
+      position: fixed;
+      right: 18px;
+      bottom: 20px;
+      z-index: 950;
+      display: flex;
+      align-items: center;
+      user-select: none;
+      touch-action: none;
+    }
+    .ai-fab-wrap.hidden { display: none !important; }
+    .ai-fab-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+      padding: 10px 16px;
+      border-radius: 999px;
+      border: 2px solid rgba(255,255,255,0.85);
+      background: linear-gradient(135deg, #6b21a8, #9333ea 60%, #d97706);
+      color: #fff;
+      font-weight: 700;
+      font-size: 13.5px;
+      cursor: grab;
+      box-shadow: 0 8px 24px rgba(107,33,168,0.38);
+      transition: transform 0.15s, box-shadow 0.15s;
+    }
+    .ai-fab-btn:active { cursor: grabbing; transform: scale(0.97); }
+    .ai-fab-btn:hover { box-shadow: 0 10px 28px rgba(107,33,168,0.48); }
+    .ai-fab-close {
+      position: absolute;
+      top: -7px;
+      right: -6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 1.5px solid #fff;
+      background: #1f2937;
+      color: #fff;
+      font-size: 13px;
+      line-height: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.28);
+    }
+    .ai-fab-close:hover { background: #dc2626; }
+
+    .ai-chat-panel {
+      position: fixed;
+      right: 18px;
+      bottom: 76px;
+      width: min(390px, calc(100vw - 24px));
+      height: min(540px, calc(100vh - 110px));
+      background: #fff;
+      border: 1.5px solid #d8b4fe;
+      border-radius: 16px;
+      box-shadow: 0 16px 44px rgba(17,24,39,0.24);
+      z-index: 960;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    .ai-chat-panel.hidden { display: none !important; }
+    .ai-chat-hdr {
+      background: linear-gradient(135deg, #4c1d95, #7e22ce);
+      color: #fff;
+      padding: 11px 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .ai-chat-hdr:active { cursor: grabbing; }
+    .ai-chat-hdr-title { font-weight: 700; font-size: 14px; display: flex; align-items: center; gap: 6px; }
+    .ai-chat-hdr-btns { display: flex; gap: 5px; }
+    .ai-hdr-btn {
+      background: rgba(255,255,255,0.18);
+      border: none;
+      color: #fff;
+      border-radius: 7px;
+      padding: 4px 8px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .ai-hdr-btn:hover { background: rgba(255,255,255,0.32); }
+    .ai-chips {
+      padding: 8px 10px;
+      background: #faf5ff;
+      border-bottom: 1px solid #ede9fe;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .ai-chip {
+      background: #fff;
+      border: 1px solid #d8b4fe;
+      color: #581c87;
+      border-radius: 999px;
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.12s;
+    }
+    .ai-chip:hover { background: #f3e8ff; }
+    .ai-chat-body {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      background: #f9fafb;
+    }
+    .ai-msg {
+      max-width: 88%;
+      padding: 9px 12px;
+      border-radius: 13px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
+      word-break: break-word;
+    }
+    .ai-msg.user {
+      align-self: flex-end;
+      background: #6b21a8;
+      color: #fff;
+      border-bottom-right-radius: 4px;
+    }
+    .ai-msg.ai {
+      align-self: flex-start;
+      background: #fff;
+      color: #1f2937;
+      border: 1px solid #e5e7eb;
+      border-bottom-left-radius: 4px;
+    }
+    .ai-chat-foot {
+      padding: 9px 10px;
+      border-top: 1px solid #e5e7eb;
+      background: #fff;
+      display: flex;
+      gap: 7px;
+      align-items: center;
+    }
+    .ai-chat-foot input {
+      flex: 1;
+      padding: 8px 11px;
+      border: 1px solid #d1d5db;
+      border-radius: 10px;
+      font-size: 13px;
+      outline: none;
+    }
+    .ai-chat-foot input:focus { border-color: #7e22ce; }
   </style>
 </head>
 <body>
@@ -227,6 +387,7 @@
       <div class="user-area">
         <span id="userDisplayName" style="font-weight:700;"></span>
         <span id="userRoleBadge" class="role-badge"></span>
+        <button id="btnShowAiWidget" class="btn btn-light btn-sm" title="เปิด/เรียกคืนแท็บผู้ช่วย AI" onclick="restoreAndOpenAiChat()">✨ AI</button>
         <button class="btn btn-light btn-sm" onclick="refreshAllData()">รีเฟรช</button>
         <button class="btn btn-err btn-sm" onclick="logout()">ออก</button>
       </div>
@@ -1120,6 +1281,7 @@
     }
 
     function logout() {
+      hideAiWidgetOnLogout();
       CURRENT_USER = null;
       localStorage.removeItem('nci_user');
       document.getElementById('appScreen').classList.add('hidden');
@@ -1147,6 +1309,7 @@
 
       // ผู้เบิกเปิดที่ค้นหาสต็อก, เจ้าหน้าที่คลังเปิดที่แดชบอร์ด
       switchTab(isStaff ? 'dashboard' : 'search');
+      initAiWidgetOnLogin();
       refreshAllData();
     }
 
@@ -3926,6 +4089,391 @@
         if (saved && saved.userId) { CURRENT_USER = saved; enterApp(); }
       } catch (e) {}
     });
-  </script>
+  
+    /* ============================================================
+       FLOATING DRAGGABLE AI ASSISTANT (ลากเลื่อนได้ / คลิกลบได้ / วิเคราะห์สด + Gemini AI)
+       ============================================================ */
+    let AI_CHAT_HISTORY = [];
+    let AI_BUSY = false;
+    let AI_DRAG_INIT = false;
+
+    function initAiWidgetOnLogin() {
+      const fabWrap = document.getElementById('aiFabWrap');
+      if (!fabWrap) return;
+      const isHidden = localStorage.getItem('nci_ai_fab_hidden') === '1';
+      fabWrap.classList.toggle('hidden', isHidden);
+
+      // คืนตำแหน่งเดิมที่ผู้ใช้ลากไว้
+      try {
+        const pos = JSON.parse(localStorage.getItem('nci_ai_fab_pos') || 'null');
+        if (pos && typeof pos.left === 'number' && typeof pos.top === 'number') {
+          const maxL = Math.max(8, window.innerWidth - 150);
+          const maxT = Math.max(8, window.innerHeight - 60);
+          fabWrap.style.left = Math.min(Math.max(8, pos.left), maxL) + 'px';
+          fabWrap.style.top = Math.min(Math.max(8, pos.top), maxT) + 'px';
+          fabWrap.style.right = 'auto';
+          fabWrap.style.bottom = 'auto';
+        }
+      } catch (e) {}
+
+      if (!AI_DRAG_INIT) {
+        AI_DRAG_INIT = true;
+        setupDraggableElement(fabWrap, document.getElementById('aiFabBtn'), true);
+        setupDraggableElement(document.getElementById('aiChatPanel'), document.getElementById('aiChatHdr'), false);
+      }
+
+      const isStaff = CURRENT_USER && CURRENT_USER.role === 'เจ้าหน้าที่คลัง';
+      const chipsBar = document.getElementById('aiChipsBar');
+      if (chipsBar) {
+        chipsBar.innerHTML = isStaff
+          ? `<button type="button" class="ai-chip" onclick="sendAiQuick('สรุปภาพรวมสต็อกคลังมิเตอร์วันนี้')">📊 สรุปสต็อกวันนี้</button>
+             <button type="button" class="ai-chip" onclick="sendAiQuick('รายการไหนต่ำกว่า Safety Stock ที่ต้องรีบเบิกเติมด่วน?')">🚨 Safety Stock ด่วน</button>
+             <button type="button" class="ai-chip" onclick="sendAiQuick('วิเคราะห์รายการมิเตอร์ชำรุดและอาการที่พบบ่อย')">🔧 วิเคราะห์ชำรุด</button>
+             <button type="button" class="ai-chip" onclick="sendAiQuick('แนะนำวิธีใช้งานการเบิก-คืน การสแกน และตัดรอบจำหน่าย')">📖 วิธีใช้งาน</button>`
+          : `<button type="button" class="ai-chip" onclick="sendAiQuick('แนะนำวิธีขอเบิก คืนคลัง และแจ้งรับเข้าชำรุด')">📖 วิธีเบิก-คืน</button>
+             <button type="button" class="ai-chip" onclick="sendAiQuick('วิธีค้นหาสถานะมิเตอร์และดูประวัติย้อนหลัง')">🔍 วิธีค้นหามิเตอร์</button>
+             <button type="button" class="ai-chip" onclick="sendAiQuick('สแกน QR บนมือถือไม่ได้ต้องทำอย่างไร?')">📷 แก้ปัญหาสแกน QR</button>`;
+      }
+
+      if (!AI_CHAT_HISTORY.length) {
+        const greet = isStaff
+          ? `สวัสดีครับคุณ ${CURRENT_USER ? CURRENT_USER.name : ''} 👋\nผมคือผู้ช่วย AI คลังมิเตอร์ กฟส.นครชัยศรี ถามเรื่องยอดสต็อก, Safety Stock, มิเตอร์ชำรุด, วิธีใช้งานระบบ หรือปรึกษาปัญหาได้เลยครับ (ลากปุ่มนี้เลื่อนไปมา หรือกด × เพื่อซ่อนได้ตลอดเวลา)`
+          : `สวัสดีครับคุณ ${CURRENT_USER ? CURRENT_USER.name : ''} 👋\nผมคือผู้ช่วย AI ประจำระบบ NCI METER STOCK สอบถามวิธีขอเบิก-คืนมิเตอร์ การสแกน QR การค้นหาสถานะมิเตอร์ หรือปรึกษาปัญหาการใช้งานได้เลยครับ`;
+        appendAiMessage('ai', greet);
+      }
+    }
+
+    function hideAiWidgetOnLogout() {
+      const fabWrap = document.getElementById('aiFabWrap');
+      const panel = document.getElementById('aiChatPanel');
+      if (fabWrap) fabWrap.classList.add('hidden');
+      if (panel) panel.classList.add('hidden');
+    }
+
+    function hideAiFloatingTab(ev) {
+      if (ev) ev.stopPropagation();
+      const fabWrap = document.getElementById('aiFabWrap');
+      const panel = document.getElementById('aiChatPanel');
+      if (fabWrap) fabWrap.classList.add('hidden');
+      if (panel) panel.classList.add('hidden');
+      localStorage.setItem('nci_ai_fab_hidden', '1');
+      showToast('ซ่อนแท็บผู้ช่วย AI แล้ว (กดปุ่ม ✨ AI ด้านบนเพื่อเรียกกลับมาได้)');
+    }
+
+    function restoreAndOpenAiChat() {
+      localStorage.setItem('nci_ai_fab_hidden', '0');
+      const fabWrap = document.getElementById('aiFabWrap');
+      if (fabWrap) fabWrap.classList.remove('hidden');
+      toggleAiChat(true);
+    }
+
+    function toggleAiChat(forceState) {
+      const panel = document.getElementById('aiChatPanel');
+      if (!panel) return;
+      const shouldOpen = forceState !== undefined ? forceState : panel.classList.contains('hidden');
+      panel.classList.toggle('hidden', !shouldOpen);
+      if (shouldOpen) {
+        setTimeout(() => {
+          const inp = document.getElementById('aiChatInput');
+          if (inp) inp.focus();
+        }, 80);
+      }
+    }
+
+    function clearAiChat() {
+      AI_CHAT_HISTORY = [];
+      const body = document.getElementById('aiChatBody');
+      if (body) body.innerHTML = '';
+      appendAiMessage('ai', 'ล้างประวัติการสนทนาแล้วครับ ถามเรื่องคลังมิเตอร์หรือการใช้งานต่อได้เลย');
+    }
+
+    function setupDraggableElement(boxEl, handleEl, isFab) {
+      if (!boxEl || !handleEl) return;
+      let dragging = false;
+      let moved = false;
+      let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+      const onDown = (clientX, clientY) => {
+        const rect = boxEl.getBoundingClientRect();
+        dragging = true;
+        moved = false;
+        startX = clientX;
+        startY = clientY;
+        origLeft = rect.left;
+        origTop = rect.top;
+      };
+
+      const onMove = (clientX, clientY) => {
+        if (!dragging) return;
+        const dx = clientX - startX;
+        const dy = clientY - startY;
+        if (!moved && Math.hypot(dx, dy) > 6) moved = true;
+        if (!moved) return;
+        const maxL = Math.max(6, window.innerWidth - boxEl.offsetWidth - 6);
+        const maxT = Math.max(6, window.innerHeight - boxEl.offsetHeight - 6);
+        const nextL = Math.min(Math.max(6, origLeft + dx), maxL);
+        const nextT = Math.min(Math.max(6, origTop + dy), maxT);
+        boxEl.style.left = nextL + 'px';
+        boxEl.style.top = nextT + 'px';
+        boxEl.style.right = 'auto';
+        boxEl.style.bottom = 'auto';
+      };
+
+      const onUp = () => {
+        if (!dragging) return;
+        dragging = false;
+        if (isFab) {
+          if (moved) {
+            const rect = boxEl.getBoundingClientRect();
+            try { localStorage.setItem('nci_ai_fab_pos', JSON.stringify({ left: rect.left, top: rect.top })); } catch (e) {}
+          } else {
+            toggleAiChat();
+          }
+        }
+      };
+
+      handleEl.addEventListener('mousedown', e => {
+        if (e.target && e.target.closest('button')) return;
+        onDown(e.clientX, e.clientY);
+      });
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onUp);
+
+      handleEl.addEventListener('touchstart', e => {
+        if (e.target && e.target.closest('button')) return;
+        const t = e.touches[0];
+        if (t) onDown(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchmove', e => {
+        if (!dragging) return;
+        const t = e.touches[0];
+        if (t) onMove(t.clientX, t.clientY);
+      }, { passive: true });
+      window.addEventListener('touchend', onUp);
+    }
+
+    function appendAiMessage(role, text) {
+      const body = document.getElementById('aiChatBody');
+      if (!body) return null;
+      const div = document.createElement('div');
+      div.className = 'ai-msg ' + (role === 'user' ? 'user' : 'ai');
+      div.textContent = text;
+      body.appendChild(div);
+      body.scrollTop = body.scrollHeight;
+      return div;
+    }
+
+    function buildAiLiveContext() {
+      const isStaff = CURRENT_USER && CURRENT_USER.role === 'เจ้าหน้าที่คลัง';
+      if (!isStaff) {
+        return [
+          `ผู้ใช้งานปัจจุบัน: ${CURRENT_USER ? `${CURRENT_USER.name} (${CURRENT_USER.userId}, บทบาท: ผู้เบิก)` : 'ผู้เบิก'}`,
+          'สิทธิ์การใช้งานของผู้เบิก: ค้นหาสต็อก/สถานะมิเตอร์ (พิมพ์ได้ทั้งเลขไทย เลขอารบิก และไม่ต้องใส่ขีด), ขอเบิก/คืนคลัง/รับเข้าชำรุด, สแกน QR กล้องสด/รูปภาพ/USB, และดูประวัติรายการ (ห้ามเปิดเผยยอดรวม KPI คลัง หรือเกณฑ์ Safety Stock)',
+          'ฟีเจอร์หลักสำหรับผู้เบิก: 1) ค้นหาสต็อก (รองรับเลขไทย/อารบิก/ไม่ใส่ขีด) 2) ขอเบิก / บันทึกคลัง (ขอเบิก, คืนคลัง, รับเข้าคลังย่อยชำรุด) 3) ประวัติทั้งหมด'
+        ].join('\n');
+      }
+      const meters = APP_DATA.meters || [];
+      let avail = 0, pending = 0, issued = 0, damaged = 0, disposal = 0;
+      const dmgSymMap = {};
+      const serverDmgMap = APP_DATA.latestDamagedTxBySerial || {};
+
+      meters.forEach(m => {
+        if (m.status === 'พร้อมจ่าย') avail++;
+        else if (m.status === 'รอจ่าย') pending++;
+        else if (m.status === 'จ่ายแล้ว') issued++;
+        else if (m.status === 'ชำรุด') {
+          damaged++;
+          const tx = serverDmgMap[m.serial] || DAMAGED_TX_CACHE[m.serial] || LATEST_TX_MAP[m.serial];
+          const sym = (tx && tx.jobType) ? tx.jobType : 'ไม่ระบุอาการ';
+          dmgSymMap[sym] = (dmgSymMap[sym] || 0) + 1;
+        }
+        else if (m.status === 'รอจำหน่าย') disposal++;
+      });
+
+      const ssRows = typeof computeSafetyStockRows === 'function' ? computeSafetyStockRows() : [];
+      const ssAlerts = ssRows.filter(r => r.isAlert).sort((a, b) => a.pct - b.pct);
+      const topAlerts = ssAlerts.slice(0, 12).map(r =>
+        `- ${r.codeLabel} (${r.desc}): คงเหลือ ${r.currentQty}/${r.safetyStock} ${r.unit} (${r.pct}%) แนะนำเบิก ${r.suggestedQty}`
+      ).join('\n');
+
+      const topDmg = Object.entries(dmgSymMap).sort((a, b) => b[1] - a[1])
+        .map(([k, v]) => `- ${k}: ${v} เครื่อง`).join('\n');
+
+      const pendingCount = (APP_DATA.pendingTransactions || (APP_DATA.transactions || []).filter(t => t.status === 'รออนุมัติ')).length;
+
+      return [
+        `ผู้ใช้งานปัจจุบัน: ${CURRENT_USER ? `${CURRENT_USER.name} (${CURRENT_USER.userId}, บทบาท: ${CURRENT_USER.role})` : 'ไม่ระบุ'}`,
+        `ยอดสต็อกในคลังย่อยทั้งหมด: ${meters.length} เครื่อง (พร้อมจ่าย ${avail}, รอจ่าย ${pending}, จ่ายแล้ว ${issued}, ชำรุด ${damaged}, รอจำหน่าย ${disposal})`,
+        `คิวรออนุมัติจ่าย: ${pendingCount} รายการ | รอบจำหน่ายที่บันทึกแล้ว: ${(APP_DATA.disposalRounds || []).length} รอบ`,
+        `Safety Stock (75 รายการ, เกณฑ์เตือน ≤90%): แจ้งเตือน ${ssAlerts.length} รายการ`,
+        topAlerts ? `รายการ Safety Stock ที่วิกฤตสูงสุด:\n${topAlerts}` : 'ไม่มีรายการต่ำกว่า Safety Stock',
+        topDmg ? `สรุปอาการมิเตอร์ชำรุด (${damaged} เครื่อง):\n${topDmg}` : 'ไม่มีมิเตอร์ชำรุดในคลังขณะนี้',
+        'ฟีเจอร์หลักของเว็บแอพ: 1) แดชบอร์ด+กราฟผู้บริหาร+การ์ด KPI คลิกเข้าดูได้ 2) Safety Stock/ใบเบิก (สร้างใบเบิกของ กฟภ. A4 เลขไทยอัตโนมัติ) 3) ค้นหาสต็อก (ค้นข้าม Master+ZDMR101+จำหน่าย รองรับเลขไทย/อารบิก/ไม่ใส่ขีด) 4) รับเข้าพัสดุ 5) ขอเบิก/คืนคลัง/รับเข้าชำรุด 6) รายการรอจ่าย 7) ตรวจนับ/กระทบยอด SAP (อัปโหลดไฟล์ IQ09/MB52/ZDMR101 ตรงจากเครื่อง) 8) รอจำหน่าย/จำหน่าย (แยกไฟล์ประวัติจำหน่ายต่อรอบ) 9) ประวัติทั้งหมด'
+      ].join('\n');
+    }
+
+    function buildLocalAiReply(msg) {
+      const q = normalizeSearchQuery(msg).toLowerCase();
+      const isStaff = CURRENT_USER && CURRENT_USER.role === 'เจ้าหน้าที่คลัง';
+      if (!isStaff && (q.includes('safety') || q.includes('เซฟตี้') || q.includes('สรุปสต็อก') || q.includes('ภาพรวมสต็อก'))) {
+        return 'ข้อมูลยอดรวมคลังและ Safety Stock สงวนสิทธิ์เฉพาะเจ้าหน้าที่คลังครับ แต่คุณสามารถสอบถามวิธีขอเบิก-คืนมิเตอร์ การสแกน QR หรือค้นหาเลขมิเตอร์เฉพาะเครื่องได้เลยครับ';
+      }
+      const meters = APP_DATA.meters || [];
+      let avail = 0, pending = 0, issued = 0, damaged = 0, disposal = 0;
+      const dmgSymMap = {};
+      const serverDmgMap = APP_DATA.latestDamagedTxBySerial || {};
+
+      meters.forEach(m => {
+        if (m.status === 'พร้อมจ่าย') avail++;
+        else if (m.status === 'รอจ่าย') pending++;
+        else if (m.status === 'จ่ายแล้ว') issued++;
+        else if (m.status === 'ชำรุด') {
+          damaged++;
+          const tx = serverDmgMap[m.serial] || DAMAGED_TX_CACHE[m.serial] || LATEST_TX_MAP[m.serial];
+          const sym = (tx && tx.jobType) ? tx.jobType : 'ไม่ระบุอาการ';
+          dmgSymMap[sym] = (dmgSymMap[sym] || 0) + 1;
+        }
+        else if (m.status === 'รอจำหน่าย') disposal++;
+      });
+
+      // 1) ค้นหาเลขมิเตอร์หรือรหัสพัสดุโดยตรง
+      const codeMatch = q.match(/(1-?06-?\d{3}-?\d{4}|\d{8,12})/);
+      if (codeMatch) {
+        const token = codeMatch[1];
+        const hits = meters.filter(m => matchesSmartQuery(m.serial + ' ' + m.material, token));
+        if (hits.length) {
+          const preview = hits.slice(0, 6).map(m => `• ${m.serial} | ${m.material} | สถานะ: ${m.status}`).join('\n');
+          return `พบข้อมูลที่ตรงกับ "${token}" จำนวน ${hits.length} รายการในคลังหลัก:\n${preview}` +
+            (hits.length > 6 ? `\n...และอีก ${hits.length - 6} รายการ (ดูทั้งหมดได้ที่แท็บ ค้นหาสต็อก)` : '');
+        }
+      }
+
+      // 2) Safety Stock
+      if (q.includes('safety') || q.includes('เซฟตี้') || q.includes('เบิกเติม') || q.includes('ใกล้หมด') || q.includes('ต่ำกว่า')) {
+        const ssRows = computeSafetyStockRows();
+        const alerts = ssRows.filter(r => r.isAlert).sort((a, b) => a.pct - b.pct);
+        const top = alerts.slice(0, 8).map((r, i) =>
+          `${i + 1}. ${r.codeLabel} (${r.desc})\n   เหลือ ${r.currentQty}/${r.safetyStock} ${r.unit} (${r.pct}%) → แนะนำเบิก ${r.suggestedQty}`
+        ).join('\n');
+        return `🚨 สรุปแจ้งเตือน Safety Stock (≤ 90%): พบ ${alerts.length} จาก ${ssRows.length} รายการ\n\n` +
+          (top || 'ทุกรายการอยู่ในเกณฑ์ปกติ') +
+          `\n\n💡 กดการ์ด KPI "แจ้งเตือน Safety Stock" เพื่อติ๊กเลือกและพิมพ์ใบเบิกของ A4 ได้ทันทีครับ`;
+      }
+
+      // 3) ชำรุด
+      if (q.includes('ชำรุด') || q.includes('เสีย') || q.includes('อาการ')) {
+        const topDmg = Object.entries(dmgSymMap).sort((a, b) => b[1] - a[1])
+          .map(([k, v], i) => `${i + 1}. ${k}: ${v} เครื่อง`).join('\n');
+        return `🔧 สรุปมิเตอร์/อุปกรณ์ชำรุดในคลังย่อย: ทั้งหมด ${damaged} เครื่อง\n\n` +
+          (topDmg || 'ไม่มีรายการชำรุดในขณะนี้') +
+          `\n\n💡 คลิกที่การ์ด KPI "ชำรุด" ด้านบนเพื่อเปิดดูรายละเอียดรายเครื่องและกรองตามอาการได้ครับ`;
+      }
+
+      // 4) วิธีใช้งาน / ปัญหา
+      if (q.includes('วิธี') || q.includes('ใช้งาน') || q.includes('สแกน') || q.includes('จำหน่าย') || q.includes('ซิงค์') || q.includes('sap') || q.includes('ปัญหา')) {
+        return `📖 คู่มือใช้งานย่อ NCI METER STOCK:\n` +
+          `• ขอเบิก/คืน/รับเข้าชำรุด: ไปแท็บ "ขอเบิก / บันทึกคลัง" สแกน QR หรือพิมพ์เลขมิเตอร์ → เลือกประเภทรายการ → บันทึก\n` +
+          `• อนุมัติจ่าย: เจ้าหน้าที่คลังไปแท็บ "รายการรอจ่าย" กด "จ่ายมิเตอร์"\n` +
+          `• สร้างใบเบิกเติมคลัง: กดแท็บ "Safety Stock / ใบเบิก" ติ๊กเลือกรายการ แก้จำนวน แล้วกด "สร้างใบเบิกพัสดุ"\n` +
+          `• ซิงค์ SAP: ไปแท็บ "ตรวจนับ / กระทบยอด SAP" อัปโหลดไฟล์ IQ09 / MB52 / ZDMR101 ตรงจากเครื่องได้เลย\n` +
+          `• ตัดรอบจำหน่าย: ไปแท็บ "รอจำหน่าย / จำหน่าย" เพิ่มรายการ → ติ๊กเลือก → ตั้งชื่อรอบ (เช่น ครั้งที่ 1 / 2569) → ยืนยันจำหน่าย\n` +
+          `• ค้นหาด่วน: พิมพ์ได้ทั้งเลขไทย เลขอารบิก และไม่ต้องใส่ขีด (-) เช่น ๑๐๖๐๐๔๐๐๒๓`;
+      }
+
+      // 5) ภาพรวมสต็อก (default summary)
+      return `📊 ภาพรวมสต็อกคลังมิเตอร์ กฟส.นครชัยศรี ล่าสุด:\n` +
+        `• ทั้งหมดในคลังย่อย: ${meters.length.toLocaleString()} เครื่อง\n` +
+        `• พร้อมจ่าย (01,02): ${avail.toLocaleString()} เครื่อง\n` +
+        `• รอจ่าย: ${pending.toLocaleString()} เครื่อง\n` +
+        `• จ่ายแล้ว: ${issued.toLocaleString()} เครื่อง\n` +
+        `• ชำรุด: ${damaged.toLocaleString()} เครื่อง\n` +
+        `• รอจำหน่าย (07): ${disposal.toLocaleString()} เครื่อง\n\n` +
+        `💬 ถามเพิ่มเติมได้ เช่น "ตัวไหนต่ำกว่า Safety Stock", "วิเคราะห์มิเตอร์ชำรุด", "วิธีใช้งาน" หรือพิมพ์เลขมิเตอร์/รหัสพัสดุเพื่อค้นหาได้เลยครับ`;
+    }
+
+    function sendAiQuick(text) {
+      const inp = document.getElementById('aiChatInput');
+      if (inp) inp.value = text;
+      sendAiMessage();
+    }
+
+    function sendAiMessage() {
+      if (AI_BUSY) return;
+      const inp = document.getElementById('aiChatInput');
+      const sendBtn = document.getElementById('aiSendBtn');
+      const msg = (inp ? inp.value : '').trim();
+      if (!msg) return;
+
+      inp.value = '';
+      appendAiMessage('user', msg);
+      const typingEl = appendAiMessage('ai', 'กำลังวิเคราะห์ข้อมูล...');
+      AI_BUSY = true;
+      if (sendBtn) sendBtn.disabled = true;
+
+      const historyPayload = AI_CHAT_HISTORY.slice(-8);
+      AI_CHAT_HISTORY.push({ role: 'user', text: msg });
+
+      const finishReply = (replyText, modeLabel) => {
+        if (typingEl) typingEl.textContent = replyText;
+        AI_CHAT_HISTORY.push({ role: 'ai', text: replyText });
+        const modeEl = document.getElementById('aiModeTag');
+        if (modeEl && modeLabel) modeEl.textContent = modeLabel;
+        const body = document.getElementById('aiChatBody');
+        if (body) body.scrollTop = body.scrollHeight;
+        AI_BUSY = false;
+        if (sendBtn) sendBtn.disabled = false;
+      };
+
+      const contextText = buildAiLiveContext();
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.ok && res.mode === 'GEMINI' && res.reply) {
+            finishReply(res.reply, 'Gemini AI');
+          } else {
+            const localReply = buildLocalAiReply(msg);
+            const hint = (res && res.mode === 'NO_KEY')
+              ? '\n\n(โหมดวิเคราะห์ด่วนในระบบ — หากต้องการเปิดสนทนา Gemini AI เต็มรูปแบบ ใส่ GEMINI_API_KEY ฟรีจาก Google AI Studio ในไฟล์ Code.gs)'
+              : '';
+            finishReply(localReply + hint, 'โหมดวิเคราะห์ด่วน');
+          }
+        })
+        .withFailureHandler(() => {
+          finishReply(buildLocalAiReply(msg), 'โหมดวิเคราะห์ด่วน');
+        })
+        .askAiAssistant({
+          message: msg,
+          contextText: contextText,
+          history: historyPayload
+        });
+    }
+
+</script>
+
+  <!-- ================= FLOATING DRAGGABLE AI ASSISTANT ================= -->
+  <div id="aiFabWrap" class="ai-fab-wrap hidden" title="ลากเพื่อเลื่อนตำแหน่ง หรือคลิกเพื่อคุยกับผู้ช่วย AI">
+    <div id="aiFabBtn" class="ai-fab-btn">
+      <span>✨</span>
+      <span>AI ผู้ช่วยคลัง</span>
+    </div>
+    <button id="aiFabClose" type="button" class="ai-fab-close" title="ซ่อนแท็บลอย AI (เรียกคืนได้ที่ปุ่ม ✨ AI ด้านบน)" onclick="hideAiFloatingTab(event)">×</button>
+  </div>
+
+  <div id="aiChatPanel" class="ai-chat-panel hidden">
+    <div id="aiChatHdr" class="ai-chat-hdr" title="ลากแถบนี้เพื่อเลื่อนหน้าต่างแชท">
+      <div class="ai-chat-hdr-title">✨ ผู้ช่วย AI คลังมิเตอร์ <span id="aiModeTag" style="font-size:10.5px;background:rgba(255,255,255,0.2);padding:2px 7px;border-radius:999px;font-weight:600;">พร้อมใช้งาน</span></div>
+      <div class="ai-chat-hdr-btns">
+        <button type="button" class="ai-hdr-btn" title="ล้างประวัติแชท" onclick="clearAiChat()">ล้าง</button>
+        <button type="button" class="ai-hdr-btn" title="ย่อหน้าต่าง" onclick="toggleAiChat(false)">–</button>
+        <button type="button" class="ai-hdr-btn" title="ปิดและซ่อนแท็บลอย" onclick="hideAiFloatingTab(event)">×</button>
+      </div>
+    </div>
+    <div id="aiChipsBar" class="ai-chips"></div>
+    <div id="aiChatBody" class="ai-chat-body"></div>
+    <form class="ai-chat-foot" onsubmit="event.preventDefault(); sendAiMessage();">
+      <input id="aiChatInput" type="text" placeholder="พิมพ์ถามข้อมูลสต็อก วิธีใช้งาน หรือปัญหา..." autocomplete="off" />
+      <button id="aiSendBtn" type="submit" class="btn btn-primary btn-sm">ส่ง</button>
+    </form>
+  </div>
+
 </body>
 </html>
